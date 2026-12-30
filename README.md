@@ -19,7 +19,7 @@ Folders marked with a phase do not exist yet.
 ```
 app/                    Static pages; records open by query string, e.g. /quotes/edit?id=…
 components/shell/       Header, tab bar, update prompt, shared page parts
-components/<feature>/   dashboard, audits, quotes, settings
+components/<feature>/   dashboard, audits, quotes, handovers, settings
 components/forms/       Labelled text, number and select fields
 components/ui/          shadcn/ui primitives, 44px minimum touch target
 data/appliances.json    Built-in appliance library
@@ -28,7 +28,10 @@ lib/solarMath.ts        Sizing and generator payback (pure functions)
 lib/quoteMath.ts        Equipment list and pricing (pure functions)
 lib/whatsapp.ts         Client message and wa.me link
 lib/db/                 Dexie schema and all writes
-lib/pdf/                Quote and handover PDFs (Phase 3)
+lib/pdf/                Quote and certificate PDFs, made on the device
+lib/handoverTerms.ts    Overload clause and warranty wording
+lib/images.ts           Photo and logo compression
+public/fonts/           PDF fonts with the naira sign and dotted letters (OFL licence)
 lib/sync/               Supabase client and sync worker (Phase 4)
 scripts/                Service worker template and generator
 types/models.ts         Stored record types
@@ -57,3 +60,11 @@ tests/                  Vitest
 - **Equipment:** 12V up to 1.5kVA, 24V up to 3.5kVA, then 48V. 550W panels. Lithium modules of
   100Ah, or 12V 220Ah tubular batteries in full series strings. MPPT sized with a 1.25 margin.
 - **Sending** locks a quote and starts its validity. Revising reopens it at the current rate.
+
+## Handover rules
+
+- A handover opens from an accepted quote. Inverter and battery serial numbers are required;
+  panel serials, suppliers and photos only prompt a reminder.
+- Signing locks the handover and saves the exact terms agreed. Correcting it removes the signature.
+- Photos are compressed below 300KB on the device, which also removes GPS data. They are kept with
+  the handover and are not printed on the certificate.

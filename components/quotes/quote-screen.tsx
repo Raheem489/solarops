@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { BomEditor } from "@/components/quotes/bom-editor";
@@ -20,11 +20,16 @@ import {
   reviseQuote,
   updateDraftQuote,
 } from "@/lib/db/quotes";
+import { openHandover } from "@/lib/db/handovers";
 import { softDeleteRecord } from "@/lib/db/records";
 import { db } from "@/lib/db/schema";
+import { formatDeadline } from "@/lib/dates";
+import { downloadFile, preparePdf, quotePdfFile, shareFile } from "@/lib/pdf/deliver";
 import { priceQuote } from "@/lib/quoteMath";
-import { buildQuoteMessage, formatDeadline, quotePayback, whatsAppUrl } from "@/lib/whatsapp";
+import { buildQuoteMessage, quotePayback, whatsAppUrl } from "@/lib/whatsapp";
 import type { Profile, Quote } from "@/types/models";
+
+const PDF_FAILED = "Could not make the PDF. Try again.";
 
 export function QuoteScreen() {
   const id = useSearchParams().get("id") ?? "";
@@ -39,6 +44,12 @@ function QuoteEditor({ quote, profile }: { quote: Quote; profile: Profile }) {
   const router = useRouter();
   const now = useNow();
   const [saveFailed, setSaveFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  useEffect(() => {
+    preparePdf().catch(() => {}); // retried, and reported, when a PDF is requested
+  }, []);
 
   const pricing = priceQuote(quote);
   const payback = quotePayback(quote);
@@ -55,10 +66,37 @@ function QuoteEditor({ quote, profile }: { quote: Quote; profile: Profile }) {
   const update = (change: Parameters<typeof updateDraftQuote>[1]) =>
     track(updateDraftQuote(quote.id, change));
 
-  function share() {
-    const validUntil = isDraft
-      ? new Date(Date.now() + profile.quote_validity_hours * 60 * 60 * 1000).toISOString()
-      : quote.valid_until!;
+  /** Shows progress and reports failure for actions the user waits on. */
+  async function run(action: () => Promise<void>, message: string) {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await action();
+    } catch {
+      setFailure(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function newDeadline(): string {
+    return new Date(Date.now() + profile.quote_validity_hours * 60 * 60 * 1000).toISOString();
+  }
+
+  /** Locks a draft first, so that what the client receives can no longer change. */
+  async function sharePdf() {
+    if (isDraft) await markQuoteSent(quote.id, newDeadline());
+    const current = await db.quotes.get(quote.id);
+    if (current) await shareFile(await quotePdfFile(current, profile));
+  }
+
+  async function startHandover() {
+    const handover = await openHandover(quote);
+    router.push(`/handovers/edit?id=${handover.id}`);
+  }
+
+  function shareText() {
+    const validUntil = isDraft ? newDeadline() : quote.valid_until!;
     if (isDraft) track(markQuoteSent(quote.id, validUntil));
     // Opened in the same tap, because browsers block pop-ups that come after a wait.
     window.open(
@@ -102,6 +140,20 @@ function QuoteEditor({ quote, profile }: { quote: Quote; profile: Profile }) {
               Revise at {formatNaira(profile.usd_to_ngn_rate)}/$
             </Button>
           </div>
+        </Notice>
+      )}
+
+      {quote.status === "accepted" && (
+        <Notice>
+          <p className="mb-4">
+            Accepted. After installation, record serial numbers and get the client&apos;s signature.
+          </p>
+          <Button
+            disabled={busy}
+            onClick={() => run(startHandover, "Could not open the handover. Try again.")}
+          >
+            Open handover
+          </Button>
         </Notice>
       )}
 
@@ -217,13 +269,39 @@ function QuoteEditor({ quote, profile }: { quote: Quote; profile: Profile }) {
           size="lg"
           className="w-full"
           disabled={problems.length > 0 || isExpired(quote, now)}
-          onClick={share}
+          onClick={shareText}
         >
           {isDraft ? "Send on WhatsApp" : "Send again on WhatsApp"}
+        </Button>
+        <Button
+          size="lg"
+          variant="outline"
+          className="w-full"
+          disabled={busy || problems.length > 0 || isExpired(quote, now)}
+          onClick={() => run(sharePdf, PDF_FAILED)}
+        >
+          {isDraft ? "Send as PDF" : "Share PDF"}
         </Button>
         {isDraft && (
           <p className="text-muted-foreground">
             Sending locks the quote and starts its {profile.quote_validity_hours}-hour validity.
+          </p>
+        )}
+        {isDraft && (
+          <Button
+            variant="ghost"
+            className="w-full"
+            disabled={busy || quote.items.length === 0}
+            onClick={() =>
+              run(async () => downloadFile(await quotePdfFile(quote, profile)), PDF_FAILED)
+            }
+          >
+            Preview draft PDF
+          </Button>
+        )}
+        {failure && (
+          <p role="alert" className="font-semibold text-destructive">
+            {failure}
           </p>
         )}
         <Button variant="outline" className="w-full text-destructive" onClick={remove}>

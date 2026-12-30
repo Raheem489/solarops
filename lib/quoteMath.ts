@@ -87,10 +87,16 @@ export function priceQuote(quote: PricingInput): Pricing {
   return { effectiveRate, equipmentNgn, bosNgn, totalNgn: equipmentNgn + bosNgn };
 }
 
-/** Line total in whole naira, so displayed lines always add up to the displayed total. */
+/** Whole naira, so that on a printed quote unit price x quantity always equals the line total. */
+export function unitPriceNgn(
+  item: Pick<BomItem, "unit_price" | "currency">,
+  effectiveRate: number,
+): number {
+  return Math.round(item.currency === "USD" ? item.unit_price * effectiveRate : item.unit_price);
+}
+
 export function lineTotal(item: PricingInput["items"][number], effectiveRate: number): number {
-  const unit = item.currency === "USD" ? item.unit_price * effectiveRate : item.unit_price;
-  return Math.round(unit * item.quantity);
+  return unitPriceNgn(item, effectiveRate) * item.quantity;
 }
 
 /** Rounds up, ignoring float error so that an exact fit does not add a unit. */

@@ -1,13 +1,5 @@
-import { PageHeader } from "@/components/shell/page-parts";
+import { HandoverList } from "@/components/handovers/handover-list";
 
 export default function Page() {
-  return (
-    <>
-      <PageHeader title="Handovers" />
-      <p>
-        Not available yet. Serial numbers, site photos, client sign-off and warranty certificates
-        will be here.
-      </p>
-    </>
-  );
+  return <HandoverList />;
 }

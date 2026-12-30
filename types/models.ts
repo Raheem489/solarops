@@ -16,6 +16,7 @@ export interface SyncFields {
 
 export interface Profile extends SyncFields {
   company_name: string;
+  /** A data: URL, so that PDFs can show the logo offline. */
   logo_url: string | null;
   /** International digits only, as wa.me expects, e.g. "2348031234567". */
   phone: string;
@@ -94,27 +95,41 @@ export interface Quote extends SyncFields {
   weekly_fuel_spend_ngn: number;
   grid_hours_per_day: number;
   payment_milestones: string;
-  /** Set when the quote is sent; null while it is a draft. */
+  /** Both are set when the quote is sent, and null while it is a draft. */
+  sent_at: string | null;
   valid_until: string | null;
 }
 
-export interface InstalledUnit {
-  category: "inverter" | "battery" | "panel";
-  serial_number: string;
+export interface InstalledEquipment {
+  id: string;
+  category: BomCategory;
+  description: string;
+  /** Distributor the units came from, for warranty claims. */
   supplier_name: string;
+  /** One entry per unit; empty when not recorded. */
+  serial_numbers: string[];
 }
 
+/** Locked once `signed_at` is set, so the certificate always matches what the client signed. */
 export interface Handover extends SyncFields {
   quote_id: string;
-  units: InstalledUnit[];
+  client_name: string;
+  client_phone: string;
+  site_address: string;
+  equipment: InstalledEquipment[];
   approved_loads: LoadItem[];
+  workmanship_warranty_months: number;
+  /** The exact wording the client agreed to, saved at signing. */
+  signed_terms: string[] | null;
   signature_data_url: string | null;
   signed_by: string | null;
   signed_at: string | null;
 }
 
+export type PhotoKind = "db_box" | "inverter" | "roof_array";
+
 export interface SitePhoto extends SyncFields {
   handover_id: string;
-  kind: "db_box" | "inverter" | "roof_array";
+  kind: PhotoKind;
   blob: Blob;
 }

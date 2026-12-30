@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { NumberField, TextField } from "@/components/forms/fields";
 import { PageHeader, Section } from "@/components/shell/page-parts";
+import { LogoField } from "@/components/settings/logo-field";
 import { Button } from "@/components/ui/button";
 import { useProfile } from "@/hooks/use-records";
 import { formatNaira } from "@/lib/currency";
@@ -127,6 +128,7 @@ function ProfileEditor({ profile }: { profile: Profile | null }) {
       </Section>
       <Section title="Company">
         <div className="space-y-6">
+          <LogoField value={form.logo_url} onChange={(logo_url) => set({ logo_url })} />
           <TextField
             label="Company name"
             value={form.company_name}

@@ -44,6 +44,7 @@ export async function createQuoteFromAudit(audit: LoadAudit, profile: Profile): 
       weekly_fuel_spend_ngn: 0,
       grid_hours_per_day: DEFAULT_GRID_HOURS,
       payment_milestones: profile.default_payment_milestones,
+      sent_at: null,
       valid_until: null,
     }),
   );
@@ -60,7 +61,11 @@ export function updateDraftQuote(
 }
 
 export function markQuoteSent(id: string, validUntil: string): Promise<void> {
-  return updateRecord(db.quotes, id, { status: "sent", valid_until: validUntil });
+  return updateRecord(db.quotes, id, {
+    status: "sent",
+    sent_at: new Date().toISOString(),
+    valid_until: validUntil,
+  });
 }
 
 export function markQuoteAccepted(id: string): Promise<void> {
@@ -73,6 +78,7 @@ export function reviseQuote(id: string, profile: Profile): Promise<void> {
     withTotal({
       ...current,
       status: "draft",
+      sent_at: null,
       valid_until: null,
       usd_to_ngn_rate: profile.usd_to_ngn_rate,
       fx_buffer_percentage: profile.fx_buffer_percentage,

@@ -17,12 +17,16 @@ if (!pages.includes("/") || assets.length === 0) {
   throw new Error("Unexpected build output: refusing to write an incomplete service worker");
 }
 
+const fonts = (await list("public/fonts"))
+  .filter((file) => file.endsWith(".ttf"))
+  .map((file) => `/fonts/${file}`);
+
 const buildId = (await readFile(".next/BUILD_ID", "utf8")).trim();
 const template = await readFile("scripts/sw.template.js", "utf8");
 await writeFile(
   "public/sw.js",
   template
     .replace("__CACHE_NAME__", () => JSON.stringify(`solarops-${buildId}`))
-    .replace("__PRECACHE__", () => JSON.stringify([...pages, ...assets])),
+    .replace("__PRECACHE__", () => JSON.stringify([...pages, ...assets, ...fonts])),
 );
 console.log(`Service worker: ${pages.length} pages and ${assets.length} assets available offline`);

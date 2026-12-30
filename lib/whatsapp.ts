@@ -1,4 +1,5 @@
 import { formatNaira } from "@/lib/currency";
+import { formatDeadline } from "@/lib/dates";
 import { priceQuote } from "@/lib/quoteMath";
 import { calculatePayback, type Payback } from "@/lib/solarMath";
 import type { Quote } from "@/types/models";
@@ -9,17 +10,6 @@ export function quotePayback(quote: Quote): Payback {
     weeklyFuelSpendNgn: quote.weekly_fuel_spend_ngn,
     gridHoursPerDay: quote.grid_hours_per_day,
     autonomyHours: quote.autonomy_hours,
-  });
-}
-
-export function formatDeadline(iso: string): string {
-  return new Date(iso).toLocaleString("en-NG", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "Africa/Lagos",
   });
 }
 
