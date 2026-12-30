@@ -8,10 +8,12 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test:cloud": "TEST_CLOUD=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
+    "@supabase/supabase-js": "^2.121.0",
     "browser-image-compression": "^2.0.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

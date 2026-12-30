@@ -55,7 +55,7 @@ interface TextFieldProps {
   error?: string | null;
   className?: string;
   multiline?: boolean;
-  type?: "text" | "tel";
+  type?: "text" | "tel" | "email";
   autoComplete?: string;
 }
 
@@ -88,6 +88,32 @@ export function TextField({
           <input {...rest} {...props} type={type} className={className} />
         )
       }
+    </Field>
+  );
+}
+
+export function PasswordField({
+  label,
+  value,
+  onChange,
+  autoComplete,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  autoComplete: "current-password" | "new-password";
+}) {
+  return (
+    <Field label={label}>
+      {(props) => (
+        <input
+          {...props}
+          type="password"
+          autoComplete={autoComplete}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
     </Field>
   );
 }

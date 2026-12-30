@@ -9,7 +9,9 @@ const DEFAULT_GRID_HOURS = 6;
 type QuoteInputs = Omit<Quote, keyof SyncFields | "total_ngn">;
 
 export async function getProfile(): Promise<Profile | null> {
-  return (await db.profiles.filter((p) => !p.deleted_at).first()) ?? null;
+  const profiles = await db.profiles.filter((p) => !p.deleted_at).toArray();
+  // Two devices set up before their first sync each have one; both then settle on the latest.
+  return profiles.sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0] ?? null;
 }
 
 /** Prices start from the installer's last quote for the same item, and are 0 until entered. */

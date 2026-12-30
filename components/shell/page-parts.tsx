@@ -25,7 +25,7 @@ export function Facts({ rows }: { rows: { label: string; value: string; strong?:
       {rows.map(({ label, value, strong }) => (
         <div key={label} className="flex items-baseline justify-between gap-4 px-4 py-3">
           <dt className={strong ? "font-bold" : undefined}>{label}</dt>
-          <dd className={`text-right tabular-nums ${strong ? "text-xl font-bold" : "font-semibold"}`}>
+          <dd className={`min-w-0 text-right wrap-anywhere tabular-nums ${strong ? "text-xl font-bold" : "font-semibold"}`}>
             {value}
           </dd>
         </div>

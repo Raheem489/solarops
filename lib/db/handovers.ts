@@ -103,7 +103,10 @@ export function getPhotos(handoverId: string): Promise<SitePhoto[]> {
     .toArray();
 }
 
-/** Keeps one photo of each kind; a retake replaces the earlier one. */
+/**
+ * Keeps one photo of each kind. A retake is a new record, so an uploaded image never changes and
+ * other devices know to fetch the new one.
+ */
 export async function savePhoto(
   handoverId: string,
   kind: PhotoKind,
@@ -111,8 +114,8 @@ export async function savePhoto(
 ): Promise<void> {
   await db.transaction("rw", db.photos, async () => {
     const existing = (await getPhotos(handoverId)).find((p) => p.kind === kind);
-    if (existing) await updateRecord(db.photos, existing.id, { blob });
-    else await createRecord<SitePhoto>(db.photos, { handover_id: handoverId, kind, blob });
+    if (existing) await softDeleteRecord(db.photos, existing.id);
+    await createRecord<SitePhoto>(db.photos, { handover_id: handoverId, kind, blob });
   });
 }
 

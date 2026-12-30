@@ -1,6 +1,6 @@
 import type { BatteryChemistry, LoadItem, Region, SystemSizing } from "@/lib/solarMath";
 
-// Record fields are snake_case so they match the Supabase columns one-to-one in Phase 4.
+// Record fields are snake_case so they match the Supabase columns one-to-one (see supabase/migrations).
 
 export type SyncStatus = "pending" | "synced";
 
@@ -131,5 +131,6 @@ export type PhotoKind = "db_box" | "inverter" | "roof_array";
 export interface SitePhoto extends SyncFields {
   handover_id: string;
   kind: PhotoKind;
-  blob: Blob;
+  /** Never changes once set; null until downloaded on a device that did not take the photo. */
+  blob: Blob | null;
 }

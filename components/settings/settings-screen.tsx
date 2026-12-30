@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 import { NumberField, TextField } from "@/components/forms/fields";
 import { PageHeader, Section } from "@/components/shell/page-parts";
@@ -32,7 +33,11 @@ export function SettingsScreen() {
   const profile = useProfile();
   return (
     <>
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings">
+        <Button asChild variant="outline">
+          <Link href="/account">Backup and account</Link>
+        </Button>
+      </PageHeader>
       {profile === undefined ? (
         <p>Loading…</p>
       ) : (

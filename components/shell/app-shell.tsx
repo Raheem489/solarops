@@ -14,8 +14,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { UpdatePrompt } from "@/components/shell/update-prompt";
-import { useOnline } from "@/hooks/use-online";
+import { useSyncStatus } from "@/hooks/use-sync-status";
 import { db } from "@/lib/db/schema";
+import { startAutoSync } from "@/lib/sync/controller";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -29,6 +30,7 @@ const TABS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const storageBlocked = useStorageBlocked();
+  useEffect(() => startAutoSync(), []);
 
   return (
     <>
@@ -77,21 +79,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Says only "Online" for now: "Synced" becomes true once cloud sync exists (Phase 4). */
+/** "Synced" appears only when every record on this device is in the cloud. */
 function ConnectionBadge() {
-  const online = useOnline();
+  const { online, label, problem } = useSyncStatus();
   const Icon = online ? Wifi : WifiOff;
   return (
-    <span
+    <Link
+      href="/account"
       role="status"
       className={cn(
-        "flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap sm:text-sm",
+        "flex min-h-11 items-center gap-2 rounded-full border px-3 text-xs font-semibold whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring sm:text-sm",
         !online && "border-foreground bg-foreground text-background",
+        online && problem && "border-destructive text-destructive",
       )}
     >
       <Icon aria-hidden className="size-4" />
-      {online ? "Online" : "Offline Mode (Saved Locally)"}
-    </span>
+      {label}
+    </Link>
   );
 }
 

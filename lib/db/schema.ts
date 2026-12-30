@@ -12,6 +12,12 @@ import type {
 
 const SEED_TIMESTAMP = "2026-01-01T00:00:00.000Z";
 
+/** Sync bookkeeping for this device; never uploaded. */
+export interface MetaRecord {
+  key: string;
+  value: string;
+}
+
 export class SolarOpsDB extends Dexie {
   profiles!: EntityTable<Profile, "id">;
   appliances!: EntityTable<Appliance, "id">;
@@ -19,6 +25,7 @@ export class SolarOpsDB extends Dexie {
   quotes!: EntityTable<Quote, "id">;
   handovers!: EntityTable<Handover, "id">;
   photos!: EntityTable<SitePhoto, "id">;
+  meta!: EntityTable<MetaRecord, "key">;
 
   constructor(name = "solarops-ng") {
     super(name);
@@ -33,6 +40,7 @@ export class SolarOpsDB extends Dexie {
       handovers: "id, quote_id, updated_at, sync_status",
       photos: "id, handover_id, sync_status",
     });
+    this.version(2).stores({ meta: "key" });
 
     // Runs on every open, not just the first, so app updates can correct built-in wattages.
     this.on("ready", (readyDb) => (readyDb as SolarOpsDB).appliances.bulkPut(builtInAppliances()));

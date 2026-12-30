@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ImageButton } from "@/components/forms/image-button";
+import { useOnline } from "@/hooks/use-online";
 import { savePhoto } from "@/lib/db/handovers";
 import { compressPhoto } from "@/lib/images";
+import { fetchPhoto } from "@/lib/sync/controller";
 import type { PhotoKind, SitePhoto } from "@/types/models";
 
 const KINDS: { kind: PhotoKind; label: string }[] = [
@@ -63,7 +65,8 @@ function PhotoCard({
   return (
     <li className="rounded-lg border p-4">
       <p className="mb-2 font-semibold">{label}</p>
-      {photo && <BlobImage key={photo.updated_at} blob={photo.blob} alt={label} />}
+      {photo?.blob && <BlobImage key={photo.id} blob={photo.blob} alt={label} />}
+      {photo && !photo.blob && <CloudImage key={photo.id} id={photo.id} />}
       {locked ? (
         !photo && <p>No photo</p>
       ) : (
@@ -83,6 +86,24 @@ function PhotoCard({
         </p>
       )}
     </li>
+  );
+}
+
+/** A photo taken on another device: downloaded only when viewed, to save data. */
+function CloudImage({ id }: { id: string }) {
+  const online = useOnline();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (online) fetchPhoto(id).catch(() => setFailed(true));
+  }, [id, online]);
+  return (
+    <p className="mb-4">
+      {!online
+        ? "Connect to the internet to load this photo."
+        : failed
+          ? "This photo could not be loaded. Open this page again to retry."
+          : "Loading photo…"}
+    </p>
   );
 }
 
