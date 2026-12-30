@@ -73,7 +73,7 @@ tests/                  Vitest
 The app works fully without this. To turn it on:
 
 1. Create a Supabase project and run
-   `supabase/migrations/20261230000000_initial_schema.sql` in its SQL editor (or `supabase db push`).
+   `supabase/migrations/20261230122259_initial_schema.sql` in its SQL editor (or `supabase db push`).
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` and in
    the hosting settings, then build again. See `.env.example`.
 3. In Supabase, under Authentication, URL Configuration, set the site URL to the app's address and
