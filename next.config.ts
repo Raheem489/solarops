@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
+import { writeServiceWorker } from "./scripts/build-sw.mjs";
 
 const nextConfig: NextConfig = {
+  compiler: { runAfterProductionCompile: writeServiceWorker },
   // Every page is a static shell that reads IndexedDB, so the service worker can serve it offline.
   // Leave experimental.useOffline off: it holds navigation until the signal returns, whereas by
   // default a failed navigation becomes a full page load, which the service worker answers.
