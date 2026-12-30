@@ -1,0 +1,177 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+
+import { NumberField, TextField } from "@/components/forms/fields";
+import { PageHeader, Section } from "@/components/shell/page-parts";
+import { LogoField } from "@/components/settings/logo-field";
+import { Button } from "@/components/ui/button";
+import { useProfile } from "@/hooks/use-records";
+import { formatNaira } from "@/lib/currency";
+import { createRecord, updateRecord } from "@/lib/db/records";
+import { db } from "@/lib/db/schema";
+import { toWhatsAppNumber } from "@/lib/phone";
+import type { Profile, SyncFields } from "@/types/models";
+
+type ProfileForm = Omit<Profile, keyof SyncFields | "rate_updated_at">;
+
+const NEW_PROFILE: ProfileForm = {
+  company_name: "",
+  logo_url: null,
+  phone: "",
+  business_address: "",
+  license_number: null,
+  usd_to_ngn_rate: 0,
+  fx_buffer_percentage: 3,
+  quote_validity_hours: 24,
+  default_payment_milestones:
+    "70% upfront (hardware procurement), 20% on delivery, 10% on commissioning",
+};
+
+export function SettingsScreen() {
+  const profile = useProfile();
+  return (
+    <>
+      <PageHeader title="Settings">
+        <Button asChild variant="outline">
+          <Link href="/account">Backup and account</Link>
+        </Button>
+      </PageHeader>
+      {profile === undefined ? (
+        <p>Loading…</p>
+      ) : (
+        <ProfileEditor profile={profile} />
+      )}
+    </>
+  );
+}
+
+function ProfileEditor({ profile }: { profile: Profile | null }) {
+  const [form, setForm] = useState<ProfileForm>(profile ?? NEW_PROFILE);
+  const [showErrors, setShowErrors] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const set = (changes: Partial<ProfileForm>) => {
+    setForm((current) => ({ ...current, ...changes }));
+    setMessage(null);
+  };
+
+  const phone = toWhatsAppNumber(form.phone);
+  const errors = {
+    company: form.company_name.trim() ? null : "Enter your company name",
+    phone: phone ? null : "Enter a mobile number, e.g. 0803 123 4567",
+    rate: form.usd_to_ngn_rate > 0 ? null : "Enter today's rate",
+  };
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setShowErrors(true);
+    if (!phone || errors.company || errors.rate) return;
+    const values: Omit<Profile, keyof SyncFields> = {
+      company_name: form.company_name.trim(),
+      logo_url: form.logo_url,
+      phone,
+      business_address: form.business_address.trim(),
+      license_number: form.license_number?.trim() || null,
+      usd_to_ngn_rate: form.usd_to_ngn_rate,
+      // Saving this screen confirms the rate, even when it has not moved.
+      rate_updated_at: new Date().toISOString(),
+      fx_buffer_percentage: form.fx_buffer_percentage,
+      quote_validity_hours: form.quote_validity_hours,
+      default_payment_milestones: form.default_payment_milestones.trim(),
+    };
+    try {
+      if (profile) await updateRecord(db.profiles, profile.id, values);
+      else await createRecord(db.profiles, values);
+      setMessage("Saved on this device.");
+    } catch {
+      setMessage("Could not save. Check that this phone has free space, then try again.");
+    }
+  }
+
+  return (
+    <form onSubmit={save} noValidate>
+      <Section title="Exchange rate and pricing">
+        <div className="space-y-6">
+          <div>
+            <NumberField
+              label="Naira per US dollar"
+              value={form.usd_to_ngn_rate}
+              onChange={(usd_to_ngn_rate) => set({ usd_to_ngn_rate })}
+            />
+            <FormError text={showErrors ? errors.rate : null} />
+          </div>
+          <NumberField
+            label="Safety buffer (%)"
+            value={form.fx_buffer_percentage}
+            onChange={(fx_buffer_percentage) => set({ fx_buffer_percentage })}
+            max={100}
+            hint={
+              form.usd_to_ngn_rate > 0
+                ? `Dollar items are priced at ${formatNaira(
+                    form.usd_to_ngn_rate * (1 + form.fx_buffer_percentage / 100),
+                  )} per dollar.`
+                : undefined
+            }
+          />
+          <NumberField
+            label="Quotes stay valid for (hours)"
+            value={form.quote_validity_hours}
+            onChange={(quote_validity_hours) => set({ quote_validity_hours })}
+            min={1}
+            max={720}
+            integer
+          />
+          <TextField
+            label="Payment milestones"
+            value={form.default_payment_milestones}
+            onChange={(default_payment_milestones) => set({ default_payment_milestones })}
+            multiline
+          />
+        </div>
+      </Section>
+      <Section title="Company">
+        <div className="space-y-6">
+          <LogoField value={form.logo_url} onChange={(logo_url) => set({ logo_url })} />
+          <TextField
+            label="Company name"
+            value={form.company_name}
+            onChange={(company_name) => set({ company_name })}
+            error={showErrors ? errors.company : null}
+            autoComplete="organization"
+          />
+          <TextField
+            label="WhatsApp number"
+            type="tel"
+            value={form.phone}
+            onChange={(value) => set({ phone: value })}
+            error={showErrors ? errors.phone : null}
+            autoComplete="tel"
+          />
+          <TextField
+            label="Business address"
+            value={form.business_address}
+            onChange={(business_address) => set({ business_address })}
+            autoComplete="street-address"
+          />
+          <TextField
+            label="COREN / NEMSA licence number (optional)"
+            value={form.license_number ?? ""}
+            onChange={(license_number) => set({ license_number })}
+          />
+        </div>
+      </Section>
+      <Button type="submit" size="lg" className="mt-8 w-full">
+        Save settings
+      </Button>
+      <p role="status" className="mt-4 font-semibold">
+        {message}
+      </p>
+    </form>
+  );
+}
+
+function FormError({ text }: { text: string | null }) {
+  return text && <p className="mt-1 text-sm font-semibold text-destructive">{text}</p>;
+}

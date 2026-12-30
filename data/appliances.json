@@ -1,0 +1,14 @@
+[
+  { "id": "ac-1hp-inverter", "name": "1HP Inverter AC", "category": "cooling", "running_watts": 900, "surge_watts": 1200, "default_day_hours": 2, "default_night_hours": 6 },
+  { "id": "ac-1-5hp-inverter", "name": "1.5HP Inverter AC", "category": "cooling", "running_watts": 1200, "surge_watts": 1600, "default_day_hours": 2, "default_night_hours": 6 },
+  { "id": "ac-1-5hp-non-inverter", "name": "1.5HP Non-Inverter AC", "category": "cooling", "running_watts": 1500, "surge_watts": 4500, "default_day_hours": 2, "default_night_hours": 6 },
+  { "id": "fan-standing", "name": "Standing Fan", "category": "cooling", "running_watts": 75, "surge_watts": 75, "default_day_hours": 6, "default_night_hours": 10 },
+  { "id": "freezer-chest-200l", "name": "Haier Thermocool Chest Freezer 200L", "category": "kitchen", "running_watts": 180, "surge_watts": 900, "default_day_hours": 5, "default_night_hours": 4 },
+  { "id": "fridge-inverter", "name": "Inverter Fridge", "category": "kitchen", "running_watts": 150, "surge_watts": 400, "default_day_hours": 5, "default_night_hours": 4 },
+  { "id": "microwave", "name": "Microwave", "category": "kitchen", "running_watts": 1200, "surge_watts": 1200, "default_day_hours": 0.25, "default_night_hours": 0.25 },
+  { "id": "borehole-pump-1hp", "name": "Borehole Pump 1HP", "category": "utilities", "running_watts": 750, "surge_watts": 2500, "default_day_hours": 1, "default_night_hours": 0 },
+  { "id": "starlink-kit", "name": "Starlink Kit", "category": "utilities", "running_watts": 75, "surge_watts": 75, "default_day_hours": 12, "default_night_hours": 12 },
+  { "id": "tv-led-55", "name": "LED TV 55\"", "category": "utilities", "running_watts": 120, "surge_watts": 120, "default_day_hours": 3, "default_night_hours": 5 },
+  { "id": "laptop-router", "name": "Laptop + Router", "category": "utilities", "running_watts": 90, "surge_watts": 90, "default_day_hours": 8, "default_night_hours": 3 },
+  { "id": "bulb-led", "name": "LED Bulb", "category": "utilities", "running_watts": 10, "surge_watts": 10, "default_day_hours": 0, "default_night_hours": 6 }
+]
