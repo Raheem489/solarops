@@ -22,6 +22,8 @@ export interface Profile extends SyncFields {
   business_address: string;
   license_number: string | null;
   usd_to_ngn_rate: number;
+  /** When the rate was last confirmed, so stale rates can be flagged. */
+  rate_updated_at: string;
   fx_buffer_percentage: number;
   quote_validity_hours: number;
   default_payment_milestones: string;
@@ -43,6 +45,7 @@ export interface Appliance extends SyncFields {
 
 export interface LoadAudit extends SyncFields {
   client_name: string;
+  /** wa.me format, or empty when unknown. */
   client_phone: string;
   site_address: string;
   region: Region;
@@ -62,6 +65,7 @@ export type BomCategory =
   | "other";
 
 export interface BomItem {
+  id: string;
   category: BomCategory;
   description: string;
   quantity: number;
@@ -70,11 +74,17 @@ export interface BomItem {
   currency: "USD" | "NGN";
 }
 
-export type QuoteStatus = "draft" | "sent" | "accepted" | "expired";
+/** Expiry is not stored: a sent quote is expired once `valid_until` has passed. */
+export type QuoteStatus = "draft" | "sent" | "accepted";
 
 export interface Quote extends SyncFields {
   audit_id: string;
   status: QuoteStatus;
+  /** Client, loads and autonomy are copied, so later audit edits never alter this quote. */
+  client_name: string;
+  client_phone: string;
+  loads: LoadItem[];
+  autonomy_hours: number;
   items: BomItem[];
   /** Rate and buffer at the time of quoting, not the profile's current values. */
   usd_to_ngn_rate: number;
@@ -84,7 +94,8 @@ export interface Quote extends SyncFields {
   weekly_fuel_spend_ngn: number;
   grid_hours_per_day: number;
   payment_milestones: string;
-  valid_until: string;
+  /** Set when the quote is sent; null while it is a draft. */
+  valid_until: string | null;
 }
 
 export interface InstalledUnit {

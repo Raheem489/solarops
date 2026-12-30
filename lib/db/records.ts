@@ -26,7 +26,8 @@ export async function createRecord<T extends SyncFields>(
 export async function updateRecord<T extends SyncFields>(
   table: EntityTable<T, "id">,
   id: string,
-  changes: Partial<Draft<T>>,
+  /** Pass a function when the change depends on current values, so quick edits never overlap. */
+  changes: Partial<Draft<T>> | ((current: T) => Partial<Draft<T>>),
 ): Promise<void> {
   await patch(table, id, changes);
 }
@@ -41,13 +42,14 @@ export async function softDeleteRecord<T extends SyncFields>(
 async function patch<T extends SyncFields>(
   table: EntityTable<T, "id">,
   id: string,
-  changes: object,
+  changes: object | ((current: T) => object),
 ): Promise<void> {
   const matched = await table
     .where(":id")
     .equals(id)
     .modify((record) => {
-      Object.assign(record, changes, {
+      const applied = typeof changes === "function" ? changes(record as unknown as T) : changes;
+      Object.assign(record, applied, {
         updated_at: new Date().toISOString(),
         sync_status: "pending",
       });
