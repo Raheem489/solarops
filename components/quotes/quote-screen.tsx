@@ -125,6 +125,13 @@ function QuoteEditor({ quote, profile }: { quote: Quote; profile: Profile }) {
         </p>
       )}
 
+      {isDraft && (
+        <p className="mb-6 text-muted-foreground">
+          Send this quote first. When the client agrees, you can mark it as accepted here and open
+          the handover.
+        </p>
+      )}
+
       {quote.status === "sent" && (
         <Notice>
           <p className="mb-4">
