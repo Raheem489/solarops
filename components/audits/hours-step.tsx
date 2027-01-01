@@ -23,7 +23,7 @@ export function HoursStep({ items, update }: StepProps) {
         {items.map((item) => {
           const idle = item.day_hours + item.night_hours === 0;
           return (
-            <li key={item.appliance_id} className="rounded-lg border p-4">
+            <li key={item.appliance_id} className="rounded-2xl border bg-card p-4">
               <h2 className="mb-4 font-bold">
                 {item.quantity} x {item.name}
               </h2>

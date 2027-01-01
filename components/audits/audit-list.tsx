@@ -23,7 +23,7 @@ export function AuditList() {
       {!audits && <p>Loading…</p>}
       {audits?.length === 0 && <p>No load audits yet. Start one to size a system.</p>}
       {audits && audits.length > 0 && (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
           {audits.map(({ id, client_name, site_address, sizing }) => (
             <ListLink
               key={id}

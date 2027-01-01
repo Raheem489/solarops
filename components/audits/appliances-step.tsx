@@ -35,7 +35,7 @@ export function AppliancesStep({ items, update }: StepProps) {
     <>
       {CATEGORIES.map(({ value, label }) => (
         <Section key={value} title={label}>
-          <ul className="divide-y rounded-lg border">
+          <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
             {library
               .filter((a) => a.category === value)
               .map((appliance) => (

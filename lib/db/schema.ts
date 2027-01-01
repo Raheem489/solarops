@@ -60,6 +60,25 @@ export class SolarOpsDB extends Dexie {
           h.job_description ??= "";
         });
     });
+    // Same values as the cloud's defaults, as above.
+    this.version(4).upgrade(async (tx) => {
+      await tx
+        .table("profiles")
+        .toCollection()
+        .modify((p) => {
+          p.document_layout ??= "classic";
+          p.document_color ??= "#92400e";
+          p.bank_accounts ??= [];
+          p.signature_data_url ??= null;
+        });
+      await tx
+        .table("quotes")
+        .toCollection()
+        .modify((q) => {
+          q.quote_number ??= "";
+          q.accepted_at ??= null;
+        });
+    });
 
     // Runs on every open, not just the first, so app updates can correct built-in wattages.
     this.on("ready", (readyDb) => (readyDb as SolarOpsDB).appliances.bulkPut(builtInAppliances()));

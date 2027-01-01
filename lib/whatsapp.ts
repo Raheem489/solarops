@@ -3,7 +3,8 @@ import { formatDeadline } from "@/lib/dates";
 import { usesDollars } from "@/lib/db/quotes";
 import { priceQuote } from "@/lib/quoteMath";
 import { calculatePayback, type Payback } from "@/lib/solarMath";
-import type { BomItem, Quote } from "@/types/models";
+import { quoteReference } from "@/lib/text";
+import type { BomItem, Profile, Quote } from "@/types/models";
 
 export function quotePayback(quote: Quote): Payback {
   return calculatePayback({
@@ -15,7 +16,11 @@ export function quotePayback(quote: Quote): Payback {
 }
 
 /** Client-facing text. The exchange rate and buffer are deliberately left out. */
-export function buildQuoteMessage(quote: Quote, companyName: string, validUntil: string): string {
+export function buildQuoteMessage(
+  quote: Quote,
+  profile: Pick<Profile, "company_name" | "bank_accounts">,
+  validUntil: string,
+): string {
   const { paybackMonths } = quotePayback(quote);
   const pricing = priceQuote(quote);
   const solar = quote.job_type === "solar";
@@ -24,7 +29,7 @@ export function buildQuoteMessage(quote: Quote, companyName: string, validUntil:
   const labour = quote.items.filter((item) => item.category === "labour");
   const materials = quote.items.filter((item) => item.category !== "labour");
   const sections = [
-    `*${companyName}*\n${solar ? "Solar quote" : "Quote"} for ${quote.client_name}`,
+    `*${profile.company_name}*\n${solar ? "Solar quote" : "Quote"} ${quoteReference(quote)} for ${quote.client_name}`,
     quote.job_description.trim(),
     solar && list(quote.items),
     !solar &&
@@ -37,6 +42,10 @@ export function buildQuoteMessage(quote: Quote, companyName: string, validUntil:
     paybackMonths !== null &&
       `Pays for itself in about ${Math.ceil(paybackMonths)} months of generator fuel savings.`,
     quote.payment_milestones && `Payment: ${quote.payment_milestones}`,
+    profile.bank_accounts.length > 0 &&
+      `Pay to:\n${profile.bank_accounts
+        .map((a) => `${a.bank_name}, ${a.account_number}, ${a.account_name}`)
+        .join("\n")}`,
     `*Valid until ${formatDeadline(validUntil)}.* ${
       usesDollars(quote) ? "Prices follow the dollar rate and" : "Prices"
     } may change after this.`,

@@ -9,6 +9,7 @@ import { createRecord } from "@/lib/db/records";
 import { db, SolarOpsDB } from "@/lib/db/schema";
 import { countPending, syncAll, SYNCED_TABLES } from "@/lib/sync/engine";
 import { createRemote, downloadPhoto } from "@/lib/sync/supabase";
+import { NEW_DOCUMENT_SETTINGS } from "@/lib/documentStyle";
 import type { Appliance, Profile } from "@/types/models";
 
 /** Creates throwaway accounts, so run it only against a local or test project. */
@@ -40,6 +41,7 @@ beforeAll(async () => {
   [bola, bolaId] = await signUp("bola");
 
   const profile = await createRecord<Profile>(db.profiles, {
+    ...NEW_DOCUMENT_SETTINGS,
     trades: ["solar"],
     company_name: "Ada Solar",
     logo_url: null,
@@ -102,8 +104,12 @@ describe("cloud", () => {
     const { data } = await ada.from("appliances").select("*").single();
     const { server_updated_at: _, ...row } = data!;
     await bola.from("appliances").update({ name: "hacked" }).eq("id", row.id);
-    expect((await bola.from("appliances").upsert({ ...row, user_id: bolaId })).error).not.toBeNull();
-    expect((await bola.from("appliances").insert({ ...row, id: crypto.randomUUID() })).error).not.toBeNull();
+    expect(
+      (await bola.from("appliances").upsert({ ...row, user_id: bolaId })).error,
+    ).not.toBeNull();
+    expect(
+      (await bola.from("appliances").insert({ ...row, id: crypto.randomUUID() })).error,
+    ).not.toBeNull();
     expect((await ada.from("appliances").delete().eq("id", row.id)).error).not.toBeNull();
     expect((await ada.from("appliances").select("name").single()).data).toEqual({ name: "Kettle" });
   });
@@ -122,10 +128,14 @@ describe("cloud", () => {
   it("ignores a late upload of an older edit, and caps edits dated in the future", async () => {
     const { data } = await ada.from("appliances").select("*").single();
     const { user_id: _u, server_updated_at: _s, ...row } = data!;
-    await ada.from("appliances").upsert({ ...row, name: "old", updated_at: "2020-01-01T00:00:00Z" });
+    await ada
+      .from("appliances")
+      .upsert({ ...row, name: "old", updated_at: "2020-01-01T00:00:00Z" });
     expect((await ada.from("appliances").select("name").single()).data).toEqual({ name: "Kettle" });
 
-    await ada.from("appliances").upsert({ ...row, name: "new", updated_at: "2099-01-01T00:00:00Z" });
+    await ada
+      .from("appliances")
+      .upsert({ ...row, name: "new", updated_at: "2099-01-01T00:00:00Z" });
     const { data: after } = await ada.from("appliances").select("name, updated_at").single();
     expect(after!.name).toBe("new");
     expect(Date.parse(after!.updated_at)).toBeLessThan(Date.parse("2090-01-01"));

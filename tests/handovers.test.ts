@@ -20,6 +20,7 @@ import { db } from "@/lib/db/schema";
 import { buildHandoverPdf } from "@/lib/pdf/handover-pdf";
 import { buildQuotePdf } from "@/lib/pdf/quote-pdf";
 import { safeFileName } from "@/lib/text";
+import { NEW_DOCUMENT_SETTINGS } from "@/lib/documentStyle";
 import type { Handover, Profile, Quote } from "@/types/models";
 
 const font = (weight: string) =>
@@ -35,8 +36,14 @@ let profile: Profile;
 let quote: Quote;
 
 beforeEach(async () => {
-  await Promise.all([db.profiles.clear(), db.quotes.clear(), db.handovers.clear(), db.photos.clear()]);
+  await Promise.all([
+    db.profiles.clear(),
+    db.quotes.clear(),
+    db.handovers.clear(),
+    db.photos.clear(),
+  ]);
   profile = await createRecord<Profile>(db.profiles, {
+    ...NEW_DOCUMENT_SETTINGS,
     trades: ["solar"],
     company_name: "Bright Solar",
     logo_url: PIXEL,
@@ -50,6 +57,8 @@ beforeEach(async () => {
     default_payment_milestones: "",
   });
   quote = await createRecord<Quote>(db.quotes, {
+    quote_number: "",
+    accepted_at: null,
     job_type: "solar",
     audit_id: "none",
     job_description: "",
@@ -70,10 +79,38 @@ beforeEach(async () => {
     ],
     autonomy_hours: 12,
     items: [
-      { id: "a", category: "inverter", description: "5kVA inverter", quantity: 1, unit_price: 700, currency: "USD" },
-      { id: "b", category: "battery", description: "5.12kWh battery", quantity: 2, unit_price: 950, currency: "USD" },
-      { id: "c", category: "panel", description: "550W panel", quantity: 2, unit_price: 90000, currency: "NGN" },
-      { id: "d", category: "other", description: "Earth rod", quantity: 1, unit_price: 5000, currency: "NGN" },
+      {
+        id: "a",
+        category: "inverter",
+        description: "5kVA inverter",
+        quantity: 1,
+        unit_price: 700,
+        currency: "USD",
+      },
+      {
+        id: "b",
+        category: "battery",
+        description: "5.12kWh battery",
+        quantity: 2,
+        unit_price: 950,
+        currency: "USD",
+      },
+      {
+        id: "c",
+        category: "panel",
+        description: "550W panel",
+        quantity: 2,
+        unit_price: 90000,
+        currency: "NGN",
+      },
+      {
+        id: "d",
+        category: "other",
+        description: "Earth rod",
+        quantity: 1,
+        unit_price: 5000,
+        currency: "NGN",
+      },
     ],
     usd_to_ngn_rate: 1637,
     fx_buffer_percentage: 7,
@@ -95,7 +132,9 @@ async function readyHandover(): Promise<Handover> {
     equipment: h.equipment.map((e) => ({
       ...e,
       supplier_name: "Alaba Power",
-      serial_numbers: e.serial_numbers.map((_, i) => (e.category === "panel" ? "" : `${e.id}-00${i}`)),
+      serial_numbers: e.serial_numbers.map((_, i) =>
+        e.category === "panel" ? "" : `${e.id}-00${i}`,
+      ),
     })),
   }));
   return get(id);
@@ -175,7 +214,14 @@ describe("PDFs", () => {
     const { id } = await readyHandover();
     await signHandover(id, { signed_by: "Ada Obi", signature_data_url: SIGNATURE });
     const { text } = await pdfText(buildHandoverPdf(await get(id), profile, fonts));
-    for (const part of ["b-001", "Alaba Power", "Not recorded", "LED TV", "pressing irons", "Ada Obi"]) {
+    for (const part of [
+      "b-001",
+      "Alaba Power",
+      "Not recorded",
+      "LED TV",
+      "pressing irons",
+      "Ada Obi",
+    ]) {
       expect(text).toContain(part);
     }
   });
@@ -203,7 +249,11 @@ describe("PDFs", () => {
   it("continues long quotes on more pages", async () => {
     const long = {
       ...quote,
-      items: Array.from({ length: 60 }, (_, i) => ({ ...quote.items[3], id: `${i}`, description: `Part ${i}` })),
+      items: Array.from({ length: 60 }, (_, i) => ({
+        ...quote.items[3],
+        id: `${i}`,
+        description: `Part ${i}`,
+      })),
     };
     const { text, totalPages } = await pdfText(buildQuotePdf(long, profile, fonts));
     expect(totalPages).toBeGreaterThan(1);

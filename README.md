@@ -27,6 +27,8 @@ components/ui/          shadcn/ui primitives, 44px minimum touch target
 data/appliances.json    Built-in appliance library
 hooks/                  Live records, connection status, clock
 lib/solarMath.ts        Sizing and generator payback (pure functions)
+lib/attention.ts        Home screen: totals and what needs doing next
+lib/documentStyle.ts    PDF layouts, colours and defaults
 lib/trades.ts           List of trades and what each one changes
 lib/quoteMath.ts        Equipment list and pricing (pure functions)
 lib/whatsapp.ts         Client message and wa.me link
@@ -51,6 +53,16 @@ tests/                  Vitest
   fractions. The dollar rate matters only if an item is priced in dollars.
 - **General handovers** ask for before and after photos. Installed items and serial numbers are
   optional. The PDF is a job completion certificate, with a 3-month workmanship warranty by default.
+
+## Documents
+
+- **Style:** each profile has a layout, a colour, up to three bank accounts and a signature, set at
+  `/settings/documents`. Profiles from before this keep the classic layout until changed.
+- **The on-screen preview** (`components/quotes/document-preview.tsx`) is a likeness of the PDF, not
+  the PDF itself, so change both together.
+- **Quote numbers** continue from the newest numbered quote and can be edited on a draft. Two phones
+  working offline can pick the same number; the draft shows a warning once they have synced.
+- **Signatures** are printed only on sent quotes, never on drafts.
 
 ## Sizing rules
 

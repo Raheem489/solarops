@@ -22,3 +22,21 @@ export function safeFileName(name: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/** Short code printed on documents so that a client and artisan can name the same record. */
+export function reference(prefix: string, id: string): string {
+  return `${prefix}-${id.slice(0, 8).toUpperCase()}`;
+}
+
+export function quoteReference(quote: { id: string; quote_number: string }): string {
+  return quote.quote_number.trim() || reference("Q", quote.id);
+}
+
+/** Up to two letters, e.g. "Ada Obi" to "AO". */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return words
+    .slice(0, 2)
+    .map((word) => Array.from(word.normalize("NFC"))[0].toUpperCase())
+    .join("");
+}

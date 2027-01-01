@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { TextField } from "@/components/forms/fields";
-import { ListLink, PageHeader } from "@/components/shell/page-parts";
+import { Chip, ListLink, PageHeader } from "@/components/shell/page-parts";
 import { useRecentRecords } from "@/hooks/use-records";
 import { formatDate } from "@/lib/dates";
 import { matchesSearch } from "@/lib/db/handovers";
@@ -17,9 +17,9 @@ export function HandoverList() {
   const found = handovers.filter((h) => matchesSearch(h, query));
   return (
     <>
-      <PageHeader title="Handovers" />
+      <PageHeader title="Jobs" />
       {handovers.length === 0 ? (
-        <p>No handovers yet. When a client accepts a quote, open its handover from the quote.</p>
+        <p>No jobs yet. When a client accepts a quote, start the job from that quote.</p>
       ) : (
         <>
           <TextField
@@ -31,7 +31,7 @@ export function HandoverList() {
           />
           {found.length === 0 && <p>Nothing matches “{query}”.</p>}
           {found.length > 0 && (
-            <ul className="divide-y rounded-lg border">
+            <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
               {found.map((h) => (
                 <ListLink
                   key={h.id}
@@ -39,7 +39,9 @@ export function HandoverList() {
                   title={h.client_name}
                   detail={h.signed_at ? `Signed ${formatDate(h.signed_at)}` : "Not signed yet"}
                   aside={
-                    <span className="shrink-0 font-semibold">{h.signed_at ? "Done" : "Open"}</span>
+                    <Chip tone={h.signed_at ? "success" : "warning"}>
+                      {h.signed_at ? "Done" : "Get signature"}
+                    </Chip>
                   }
                 />
               ))}

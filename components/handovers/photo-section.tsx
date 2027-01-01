@@ -59,7 +59,7 @@ function PhotoCard({
   }
 
   return (
-    <li className="rounded-lg border p-4">
+    <li className="rounded-2xl border bg-card p-4">
       <p className="mb-2 font-semibold">{label}</p>
       {photo?.blob && <BlobImage key={photo.id} blob={photo.blob} alt={label} />}
       {photo && !photo.blob && <CloudImage key={photo.id} id={photo.id} />}

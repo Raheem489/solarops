@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronRight, Cloud, Palette, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { NumberField, TextField } from "@/components/forms/fields";
@@ -12,6 +13,7 @@ import { useProfile } from "@/hooks/use-records";
 import { formatNaira } from "@/lib/currency";
 import { createRecord, updateRecord } from "@/lib/db/records";
 import { db } from "@/lib/db/schema";
+import { NEW_DOCUMENT_SETTINGS, type DocumentSettings } from "@/lib/documentStyle";
 import { toWhatsAppNumber } from "@/lib/phone";
 import { doesSolar, tradeDefaults } from "@/lib/trades";
 import type { Profile, SyncFields, Trade } from "@/types/models";
@@ -28,17 +30,30 @@ const NEW_PROFILE: ProfileForm = {
   usd_to_ngn_rate: 0,
   fx_buffer_percentage: 3,
   ...tradeDefaults([]),
+  ...NEW_DOCUMENT_SETTINGS,
 };
 
 export function SettingsScreen() {
   const profile = useProfile();
   return (
     <>
-      <PageHeader title="Settings">
-        <Button asChild variant="outline">
-          <Link href="/account">Backup and account</Link>
-        </Button>
-      </PageHeader>
+      <PageHeader title="Settings" />
+      <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
+        {profile && (
+          <SettingsLink
+            href="/settings/documents"
+            icon={Palette}
+            title="Document style"
+            detail="Layout, colour, bank details and signature"
+          />
+        )}
+        <SettingsLink
+          href="/account"
+          icon={Cloud}
+          title="Backup and account"
+          detail="Keep your records safe if this phone is lost"
+        />
+      </ul>
       {profile === undefined ? <p>Loading…</p> : <ProfileEditor profile={profile} />}
     </>
   );
@@ -89,7 +104,8 @@ function ProfileEditor({ profile }: { profile: Profile | null }) {
       setMessage("Not saved yet. Fix the fields marked in red.");
       return;
     }
-    const values: Omit<Profile, keyof SyncFields> = {
+    // Document settings have their own screen, so they are not saved from here.
+    const values: Omit<Profile, keyof SyncFields | keyof DocumentSettings> = {
       trades: form.trades,
       company_name: form.company_name.trim(),
       logo_url: form.logo_url,
@@ -105,7 +121,7 @@ function ProfileEditor({ profile }: { profile: Profile | null }) {
     };
     try {
       if (profile) await updateRecord(db.profiles, profile.id, values);
-      else await createRecord(db.profiles, values);
+      else await createRecord(db.profiles, { ...values, ...NEW_DOCUMENT_SETTINGS });
       setMessage("Saved on this device.");
     } catch {
       setMessage("Could not save. Check that this phone has free space, then try again.");
@@ -205,4 +221,32 @@ function ProfileEditor({ profile }: { profile: Profile | null }) {
 
 function FormError({ text }: { text: string | null }) {
   return text && <p className="mt-1 text-sm font-semibold text-destructive">{text}</p>;
+}
+
+function SettingsLink({
+  href,
+  icon: Icon,
+  title,
+  detail,
+}: {
+  href: string;
+  icon: LucideIcon;
+  title: string;
+  detail: string;
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="flex min-h-16 items-center gap-4 px-4 py-3 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        <Icon aria-hidden className="size-6 shrink-0 text-primary" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{title}</span>
+          <span className="block text-sm text-muted-foreground">{detail}</span>
+        </span>
+        <ChevronRight aria-hidden className="size-5 shrink-0" />
+      </Link>
+    </li>
+  );
 }

@@ -17,7 +17,8 @@ export interface SyncStatus {
   ownerEmail: string | null;
   lastSyncedAt: string | null;
   pending: number;
-  label: string;
+  /** "local" means no account, so records are on this device only. */
+  state: "offline" | "local" | "problem" | "syncing" | "synced";
 }
 
 export function useSyncStatus(): SyncStatus {
@@ -34,15 +35,15 @@ export function useSyncStatus(): SyncStatus {
     pending: 0,
   };
 
-  const label = !online
-    ? "Offline Mode (Saved Locally)"
+  const state = !online
+    ? "offline"
     : !cloudConfigured || !ownerEmail
-      ? "Online (Saved Locally)"
+      ? "local"
       : problem
-        ? "Online (Not Synced)"
+        ? "problem"
         : pending > 0 || !lastSyncedAt
-          ? "Online (Syncing…)"
-          : "Online (Synced)";
+          ? "syncing"
+          : "synced";
 
-  return { online, running, problem, ownerEmail, lastSyncedAt, pending, label };
+  return { online, running, problem, ownerEmail, lastSyncedAt, pending, state };
 }

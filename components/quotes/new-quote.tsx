@@ -1,11 +1,16 @@
 "use client";
 
+import Link from "next/link";
+
 import { ClientForm } from "@/components/audits/client-form";
 import { ProfileNeeded } from "@/components/settings/profile-needed";
-import { PageHeader } from "@/components/shell/page-parts";
+import { Notice, PageHeader, Steps } from "@/components/shell/page-parts";
+import { Button } from "@/components/ui/button";
 import { useProfile } from "@/hooks/use-records";
 import { createGeneralQuote } from "@/lib/db/quotes";
 import { doesSolar } from "@/lib/trades";
+
+export const QUOTE_STEPS = ["Client", "Items", "Send"];
 
 /** A quote for any trade. Solar quotes start from a load audit instead. */
 export function NewQuote() {
@@ -19,14 +24,21 @@ export function NewQuote() {
       {profile && (
         <>
           {doesSolar(profile) && (
-            <p className="mb-6 text-muted-foreground">
-              For repairs and other jobs. To quote a new solar system, start with a load audit.
-            </p>
+            <div className="mb-6">
+              <Notice>
+                <p className="mb-3">Quoting a new solar system? Start with a load audit.</p>
+                <Button asChild variant="outline">
+                  <Link href="/load-calc/edit">New load audit</Link>
+                </Button>
+              </Notice>
+            </div>
           )}
+          <Steps labels={QUOTE_STEPS} current={0} />
           <ClientForm
-            submitLabel="Next: describe the job"
-            onSubmit={async (client) => {
-              const quote = await createGeneralQuote(client, profile);
+            submitLabel="Next: items and labour"
+            askForWork
+            onSubmit={async (client, job_description) => {
+              const quote = await createGeneralQuote({ ...client, job_description }, profile);
               // Changes the URL without a request, so it works offline.
               window.history.replaceState(null, "", `/quotes/edit?id=${quote.id}`);
             }}

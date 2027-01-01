@@ -28,3 +28,10 @@ export function addMonths(iso: string, months: number): string {
   if (date.getUTCDate() !== day) date.setUTCDate(0);
   return date.toISOString();
 }
+
+/** e.g. 36 to "36 hours" and 168 to "7 days". */
+export function formatHours(hours: number): string {
+  const days = hours / 24;
+  if (Number.isInteger(days) && days > 1) return `${days} days`;
+  return `${hours} hour${hours === 1 ? "" : "s"}`;
+}

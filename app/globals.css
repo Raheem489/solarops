@@ -3,8 +3,8 @@
 
 /* Light only: dark themes wash out in direct sunlight. */
 :root {
-  --radius: 0.5rem;
-  --background: #ffffff;
+  --radius: 0.75rem;
+  --background: #fafaf9;
   --foreground: #0a0a0a;
   --card: #ffffff;
   --card-foreground: #0a0a0a;
@@ -12,16 +12,18 @@
   --popover-foreground: #0a0a0a;
   --primary: #92400e;
   --primary-foreground: #ffffff;
-  --secondary: #f5f5f5;
+  --secondary: #f5f5f4;
   --secondary-foreground: #0a0a0a;
-  --muted: #f5f5f5;
+  --muted: #f0efed;
   --muted-foreground: #404040;
-  --accent: #f5f5f5;
+  --accent: #f5f5f4;
   --accent-foreground: #0a0a0a;
   --destructive: #b91c1c;
-  --border: #a3a3a3;
+  --border: #d6d3d1;
   --input: #737373;
   --ring: #92400e;
+  --hero: #7c2d12;
+  --hero-foreground: #ffffff;
 }
 
 @theme inline {
@@ -47,6 +49,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
 }
 
 @layer base {
@@ -54,6 +58,6 @@
     @apply border-border;
   }
   body {
-    @apply bg-background font-sans text-base text-foreground;
+    @apply overflow-x-clip bg-background font-sans text-base text-foreground;
   }
 }

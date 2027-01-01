@@ -6,7 +6,7 @@ import { formatNumber } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 
 const inputClass =
-  "h-12 w-full rounded-md border border-input bg-background px-4 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:bg-muted disabled:text-foreground aria-invalid:border-destructive";
+  "h-12 w-full rounded-md border border-input bg-card px-4 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:bg-muted disabled:text-foreground aria-invalid:border-destructive";
 
 interface FieldProps {
   label: string;
@@ -38,7 +38,10 @@ function Field({ label, hint, error, className, children }: FieldProps) {
       {note && (
         <p
           id={`${id}-note`}
-          className={cn("mt-1 text-sm", error ? "font-semibold text-destructive" : "text-muted-foreground")}
+          className={cn(
+            "mt-1 text-sm",
+            error ? "font-semibold text-destructive" : "text-muted-foreground",
+          )}
         >
           {note}
         </p>

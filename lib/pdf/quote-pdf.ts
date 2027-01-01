@@ -1,17 +1,18 @@
 import { formatNaira, formatNumber } from "@/lib/currency";
 import { formatDate, formatDeadline } from "@/lib/dates";
 import { usesDollars } from "@/lib/db/quotes";
-import { PdfDocument, reference, type PdfFonts } from "@/lib/pdf/document";
+import { PdfDocument, type PdfFonts } from "@/lib/pdf/document";
 import { lineTotal, priceQuote, unitPriceNgn } from "@/lib/quoteMath";
+import { quoteReference } from "@/lib/text";
 import { quotePayback } from "@/lib/whatsapp";
 import type { BomItem, Profile, Quote } from "@/types/models";
 
 /** Client-facing, so the exchange rate and buffer are deliberately left out. */
 export function buildQuotePdf(quote: Quote, profile: Profile, fonts: PdfFonts): Blob {
-  const pdf = new PdfDocument(fonts);
+  const pdf = new PdfDocument(fonts, profile);
   const pricing = priceQuote(quote);
   const payback = quotePayback(quote);
-  const ref = reference("Q", quote.id);
+  const ref = quoteReference(quote);
   const solar = quote.job_type === "solar";
   const row = (item: BomItem) => [
     item.description,
@@ -86,10 +87,25 @@ export function buildQuotePdf(quote: Quote, profile: Profile, fonts: PdfFonts): 
     pdf.text(quote.payment_milestones);
   }
 
+  if (profile.bank_accounts.length > 0) {
+    pdf.heading("Pay to");
+    for (const account of profile.bank_accounts) {
+      pdf.reserve(16);
+      pdf.text(`${account.bank_name}, ${account.account_number}`, { bold: true, gap: 0.5 });
+      pdf.text(account.account_name);
+    }
+  }
+
   if (solar) {
     pdf.heading("Designed to power");
     pdf.text(quote.loads.map((load) => `${load.quantity} x ${load.name}`).join(", "));
     pdf.text(`Battery backup: ${formatNumber(quote.autonomy_hours)} hours from dusk.`);
+  }
+
+  // A draft is not an offer yet, so it is never signed.
+  if (profile.signature_data_url && quote.sent_at) {
+    pdf.reserve(40);
+    pdf.signature(profile.signature_data_url, `For ${profile.company_name}`, 45);
   }
 
   return pdf.finish(`${profile.company_name}, quote ${ref}`);

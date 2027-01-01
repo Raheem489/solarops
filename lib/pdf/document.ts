@@ -2,11 +2,10 @@ import { jsPDF } from "jspdf";
 import { autoTable, type UserOptions } from "jspdf-autotable";
 
 import { plainLetter } from "@/lib/text";
-import type { Profile } from "@/types/models";
+import type { DocumentLayout, Profile } from "@/types/models";
 
 const FONT = "Plus Jakarta Sans";
 const MARGIN = 16;
-const ACCENT = "#92400e";
 const INK = "#0a0a0a";
 const MUTED = "#404040";
 const RULE = "#a3a3a3";
@@ -31,7 +30,12 @@ export class PdfDocument {
   private readonly height = this.doc.internal.pageSize.getHeight();
   private y = MARGIN;
 
-  constructor(fonts: PdfFonts) {
+  private readonly layout: DocumentLayout;
+  private readonly color: string;
+
+  constructor(fonts: PdfFonts, style: Pick<Profile, "document_layout" | "document_color">) {
+    this.layout = style.document_layout;
+    this.color = style.document_color;
     this.doc.addFileToVFS("regular.ttf", fonts.regular);
     this.doc.addFont("regular.ttf", FONT, "normal");
     this.doc.addFileToVFS("bold.ttf", fonts.bold);
@@ -40,50 +44,104 @@ export class PdfDocument {
   }
 
   letterhead(profile: Profile, title: string, details: string[]): void {
-    let textLeft = MARGIN;
-    if (profile.logo_url) {
-      const { width, height } = this.doc.getImageProperties(profile.logo_url);
-      const scale = Math.min(40 / width, 20 / height);
-      this.doc.addImage(profile.logo_url, MARGIN, this.y, width * scale, height * scale);
-      textLeft += width * scale + 5;
-    }
-    const top = this.y;
-    this.text(profile.company_name, { size: 15, bold: true, gap: 1 }, textLeft);
     const contact = [
       profile.business_address,
       `WhatsApp: +${profile.phone}`,
       profile.license_number && `Licence: ${profile.license_number}`,
-    ].filter((line): line is string => Boolean(line));
-    this.text(contact.join("\n"), { size: 9, color: MUTED }, textLeft);
-    this.y = Math.max(this.y, top + (profile.logo_url ? 23 : 0));
-
-    this.doc.setDrawColor(ACCENT).setLineWidth(0.8);
-    this.doc.line(MARGIN, this.y, this.width - MARGIN, this.y);
-    this.y += 7;
+    ]
+      .filter((line): line is string => Boolean(line))
+      .join("\n");
+    if (this.layout === "bold") this.colorBand(profile, contact);
+    else this.plainLetterhead(profile, contact);
     this.text(title, { size: 19, bold: true, gap: 1 });
     this.text(details.filter(Boolean).join("\n"), { color: MUTED, gap: 5 });
+  }
+
+  private plainLetterhead(profile: Profile, contact: string): void {
+    const top = this.y;
+    const left = MARGIN + this.logo(profile.logo_url, MARGIN, top);
+    this.text(profile.company_name, { size: 15, bold: true, gap: 1 }, left);
+    this.text(contact, { size: 9, color: MUTED }, left);
+    this.y = Math.max(this.y, top + (profile.logo_url ? 23 : 0));
+
+    const simple = this.layout === "simple";
+    this.doc.setDrawColor(simple ? RULE : this.color).setLineWidth(simple ? 0.2 : 0.8);
+    this.doc.line(MARGIN, this.y, this.width - MARGIN, this.y);
+    this.y += 7;
+  }
+
+  /** A full-width band in the company's colour. The logo sits on white, so any logo is readable. */
+  private colorBand(profile: Profile, contact: string): void {
+    const tile = profile.logo_url ? this.logoSize(profile.logo_url) : null;
+    const left = MARGIN + (tile ? tile.width + 9 : 0);
+    const nameHeight = this.measure(profile.company_name, { size: 17, bold: true }, left);
+    const textHeight = nameHeight + 1 + this.measure(contact, { size: 9 }, left);
+    const inner = Math.max(textHeight, tile ? tile.height + 4 : 0);
+    const bandHeight = inner + 18;
+
+    this.doc.setFillColor(this.color).rect(0, 0, this.width, bandHeight, "F");
+    if (profile.logo_url && tile) {
+      const top = (bandHeight - tile.height) / 2;
+      this.doc.setFillColor("#ffffff");
+      this.doc.roundedRect(MARGIN, top - 2, tile.width + 4, tile.height + 4, 2, 2, "F");
+      this.logo(profile.logo_url, MARGIN + 2, top);
+    }
+    this.y = (bandHeight - textHeight) / 2;
+    this.text(profile.company_name, { size: 17, bold: true, color: "#ffffff", gap: 1 }, left);
+    this.text(contact, { size: 9, color: "#ffffff" }, left);
+    this.y = bandHeight + 9;
+  }
+
+  private logoSize(url: string): { width: number; height: number } {
+    const { width, height } = this.doc.getImageProperties(url);
+    const scale = Math.min(40 / width, 20 / height);
+    return { width: width * scale, height: height * scale };
+  }
+
+  /** Returns how far text beside the logo must move right. */
+  private logo(url: string | null, left: number, top: number): number {
+    if (!url) return 0;
+    const { width, height } = this.logoSize(url);
+    this.doc.addImage(url, left, top, width, height);
+    return width + 5;
   }
 
   heading(text: string): void {
     this.reserve(22); // never leave a heading alone at the foot of a page
     this.y += 2;
-    this.text(text, { size: 12.5, bold: true, color: ACCENT, gap: 1.5 });
+    this.text(text, {
+      size: 12.5,
+      bold: true,
+      color: this.layout === "simple" ? INK : this.color,
+      gap: 1.5,
+    });
   }
 
   text(value: string, options: TextOptions = {}, left = MARGIN): void {
-    const { size = 10, bold = false, color = INK, gap = 3 } = options;
-    this.doc.setFont(FONT, bold ? "bold" : "normal").setFontSize(size).setTextColor(color);
-    const lineHeight = size * 0.3528 * 1.4;
-    const lines = this.doc.splitTextToSize(
-      this.printable(value),
-      this.width - MARGIN - left,
-    ) as string[];
+    const { color = INK, gap = 3 } = options;
+    const { lines, lineHeight } = this.wrap(value, options, left);
+    this.doc.setTextColor(color);
     for (const line of lines) {
       this.reserve(lineHeight);
       this.doc.text(line, left, this.y, { baseline: "top" });
       this.y += lineHeight;
     }
     this.y += gap;
+  }
+
+  /** Sets the font, which splitting depends on. */
+  private wrap(value: string, { size = 10, bold = false }: TextOptions, left: number) {
+    this.doc.setFont(FONT, bold ? "bold" : "normal").setFontSize(size);
+    const lines = this.doc.splitTextToSize(
+      this.printable(value),
+      this.width - MARGIN - left,
+    ) as string[];
+    return { lines, lineHeight: size * 0.3528 * 1.4 };
+  }
+
+  private measure(value: string, options: TextOptions, left: number): number {
+    const { lines, lineHeight } = this.wrap(value, options, left);
+    return lines.length * lineHeight;
   }
 
   /** A ruled box for text the client must not miss. */
@@ -97,16 +155,16 @@ export class PdfDocument {
     ) as string[];
     const boxHeight = lines.length * lineHeight + 6;
     this.reserve(boxHeight);
-    this.doc.setDrawColor(ACCENT).setLineWidth(0.5);
+    this.doc.setDrawColor(this.color).setLineWidth(0.5);
     this.doc.rect(MARGIN, this.y, this.width - 2 * MARGIN, boxHeight);
-    this.doc.setTextColor(ACCENT);
+    this.doc.setTextColor(this.color);
     lines.forEach((line, index) =>
       this.doc.text(line, MARGIN + 4, this.y + 3.3 + index * lineHeight, { baseline: "top" }),
     );
     this.y += boxHeight + 4;
   }
 
-  /** `numeric` lists the right-aligned columns. */
+  /** `numeric` lists the right-aligned columns. The last foot row is the grand total. */
   table(
     head: string[],
     body: string[][],
@@ -141,7 +199,12 @@ export class PdfDocument {
       headStyles: { fontStyle: "bold", fillColor: "#f5f5f5" },
       footStyles: { fontStyle: "bold" },
       columnStyles,
-      didParseCell: ({ cell, column, section }) => {
+      didParseCell: ({ cell, column, row, section }) => {
+        if (this.layout === "bold" && section === "foot" && row.index === (foot?.length ?? 0) - 1) {
+          cell.styles.fontSize = 11.5;
+          cell.styles.fillColor = this.color;
+          cell.styles.textColor = "#ffffff";
+        }
         if (section !== "body" && numeric.includes(column.index)) cell.styles.halign = "right";
       },
     });
@@ -149,8 +212,7 @@ export class PdfDocument {
     this.y = lastAutoTable.finalY + 5;
   }
 
-  signature(dataUrl: string, caption: string): void {
-    const width = 70;
+  signature(dataUrl: string, caption: string, width = 70): void {
     const { width: w, height: h } = this.doc.getImageProperties(dataUrl);
     const height = (width * h) / w;
     this.reserve(height + 14);
@@ -196,9 +258,4 @@ export class PdfDocument {
       return has(plain) ? plain : "";
     }).join("");
   }
-}
-
-/** Short code printed on documents so that a client and installer can name the same record. */
-export function reference(prefix: string, id: string): string {
-  return `${prefix}-${id.slice(0, 8).toUpperCase()}`;
 }

@@ -1,6 +1,7 @@
 import { formatNumber } from "@/lib/currency";
 import { addMonths, formatDate } from "@/lib/dates";
-import { PdfDocument, reference, type PdfFonts } from "@/lib/pdf/document";
+import { PdfDocument, type PdfFonts } from "@/lib/pdf/document";
+import { reference } from "@/lib/text";
 import type { Handover, Profile } from "@/types/models";
 
 export function buildHandoverPdf(handover: Handover, profile: Profile, fonts: PdfFonts): Blob {
@@ -8,7 +9,7 @@ export function buildHandoverPdf(handover: Handover, profile: Profile, fonts: Pd
   if (!signed_at || !signed_by || !signed_terms || !signature_data_url) {
     throw new Error("A certificate can only be made from a signed handover");
   }
-  const pdf = new PdfDocument(fonts);
+  const pdf = new PdfDocument(fonts, profile);
   const ref = reference("H", handover.id);
   const solar = handover.job_type === "solar";
 

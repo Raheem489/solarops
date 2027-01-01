@@ -14,6 +14,19 @@ export async function getProfile(): Promise<Profile | null> {
   return profiles.sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0] ?? null;
 }
 
+/** Continues from the newest numbered quote, so changing one to "BP-0042" makes the next BP-0043. */
+export async function nextQuoteNumber(): Promise<string> {
+  const quotes = await db.quotes.toArray();
+  quotes.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const used = new Set(quotes.map((q) => q.quote_number));
+  const latest = quotes.find((q) => /\d$/.test(q.quote_number));
+  const [, prefix, digits] = latest?.quote_number.match(/^(.*?)(\d+)$/) ?? ["", "Q-", "0000"];
+  for (let next = BigInt(digits) + BigInt(1); ; next++) {
+    const number = prefix + String(next).padStart(digits.length, "0");
+    if (!used.has(number)) return number;
+  }
+}
+
 /** Prices start from the installer's last quote for the same item, and are 0 until entered. */
 export async function createQuoteFromAudit(audit: LoadAudit, profile: Profile): Promise<Quote> {
   const previous = (await db.quotes.orderBy("updated_at").reverse().toArray()).filter(
@@ -33,6 +46,7 @@ export async function createQuoteFromAudit(audit: LoadAudit, profile: Profile): 
   return createRecord(
     db.quotes,
     withTotal({
+      quote_number: await nextQuoteNumber(),
       job_type: "solar",
       audit_id: audit.id,
       job_description: "",
@@ -51,22 +65,25 @@ export async function createQuoteFromAudit(audit: LoadAudit, profile: Profile): 
       payment_milestones: profile.default_payment_milestones,
       sent_at: null,
       valid_until: null,
+      accepted_at: null,
     }),
   );
 }
 
 /** For work that needs no load audit. Labour is priced as its own lines, not as a percentage. */
-export function createGeneralQuote(
-  client: Pick<Quote, "client_name" | "client_phone" | "site_address">,
+export async function createGeneralQuote(
+  client: Pick<Quote, "client_name" | "client_phone" | "site_address"> &
+    Partial<Pick<Quote, "job_description">>,
   profile: Profile,
 ): Promise<Quote> {
   return createRecord(
     db.quotes,
     withTotal({
+      job_description: "",
       ...client,
+      quote_number: await nextQuoteNumber(),
       job_type: "general",
       audit_id: null,
-      job_description: "",
       status: "draft",
       loads: [],
       autonomy_hours: 0,
@@ -79,6 +96,7 @@ export function createGeneralQuote(
       payment_milestones: profile.default_payment_milestones,
       sent_at: null,
       valid_until: null,
+      accepted_at: null,
     }),
   );
 }
@@ -102,7 +120,10 @@ export function markQuoteSent(id: string, validUntil: string): Promise<void> {
 }
 
 export function markQuoteAccepted(id: string): Promise<void> {
-  return updateRecord(db.quotes, id, { status: "accepted" });
+  return updateRecord(db.quotes, id, {
+    status: "accepted",
+    accepted_at: new Date().toISOString(),
+  });
 }
 
 /** Reopens a quote at the current exchange rate and buffer. */
@@ -134,6 +155,7 @@ export function isExpired(quote: Pick<Quote, "status" | "valid_until">, now: num
 /** What still has to be fixed before a client may see this quote. */
 export function quoteProblems(quote: Quote): string[] {
   const problems: string[] = [];
+  if (!quote.client_name.trim()) problems.push("Enter the client's name.");
   if (quote.job_type === "general" && !quote.job_description.trim()) {
     problems.push("Describe the work to be done.");
   }

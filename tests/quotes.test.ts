@@ -16,6 +16,7 @@ import { toWhatsAppNumber } from "@/lib/phone";
 import { buildBom, priceQuote } from "@/lib/quoteMath";
 import { sizeSystem, type BatteryChemistry } from "@/lib/solarMath";
 import { buildQuoteMessage, whatsAppUrl } from "@/lib/whatsapp";
+import { NEW_DOCUMENT_SETTINGS } from "@/lib/documentStyle";
 import type { Profile } from "@/types/models";
 
 const load = {
@@ -33,6 +34,7 @@ let profile: Profile;
 beforeEach(async () => {
   await Promise.all([db.profiles.clear(), db.load_audits.clear(), db.quotes.clear()]);
   profile = await createRecord(db.profiles, {
+    ...NEW_DOCUMENT_SETTINGS,
     trades: ["solar"],
     company_name: "Bright Solar",
     logo_url: null,
@@ -177,7 +179,11 @@ describe("WhatsApp message", () => {
       ],
       weekly_fuel_spend_ngn: 60_000,
     };
-    const text = buildQuoteMessage(quote, "Bright Solar", "2026-12-31T12:00:00.000Z");
+    const text = buildQuoteMessage(
+      quote,
+      { company_name: "Bright Solar", bank_accounts: [] },
+      "2026-12-31T12:00:00.000Z",
+    );
     expect(text).toContain("• 1 x 5kVA 48V inverter");
     expect(text).toContain("*Total: ₦1,150,000*");
     expect(text).toContain("about 5 months"); // 1.15m / 260k = 4.4

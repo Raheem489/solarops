@@ -29,6 +29,15 @@ export type Trade =
 /** Solar jobs are sized by a load audit. Every other trade shares one general form. */
 export type JobType = "solar" | "general";
 
+export type DocumentLayout = "bold" | "classic" | "simple";
+
+export interface BankAccount {
+  id: string;
+  bank_name: string;
+  account_number: string;
+  account_name: string;
+}
+
 export interface Profile extends SyncFields {
   /** At least one; they decide which tools are shown. */
   trades: Trade[];
@@ -46,6 +55,13 @@ export interface Profile extends SyncFields {
   fx_buffer_percentage: number;
   quote_validity_hours: number;
   default_payment_milestones: string;
+  document_layout: DocumentLayout;
+  /** One of DOCUMENT_COLORS, as "#rrggbb". */
+  document_color: string;
+  /** Printed on quotes, so clients know where to pay. */
+  bank_accounts: BankAccount[];
+  /** The artisan's own signature, printed on sent quotes. */
+  signature_data_url: string | null;
 }
 
 export type ApplianceCategory = "cooling" | "kitchen" | "utilities";
@@ -76,13 +92,7 @@ export interface LoadAudit extends SyncFields {
 }
 
 export type BomCategory =
-  | "inverter"
-  | "battery"
-  | "panel"
-  | "charge_controller"
-  | "balance_of_system"
-  | "labour"
-  | "other";
+  "inverter" | "battery" | "panel" | "charge_controller" | "balance_of_system" | "labour" | "other";
 
 export interface BomItem {
   id: string;
@@ -99,6 +109,8 @@ export interface BomItem {
 export type QuoteStatus = "draft" | "sent" | "accepted";
 
 export interface Quote extends SyncFields {
+  /** Chosen by the artisan, e.g. "BP-0042". Empty on quotes made before numbers were added. */
+  quote_number: string;
   job_type: JobType;
   /** Null for general work. */
   audit_id: string | null;
@@ -124,6 +136,8 @@ export interface Quote extends SyncFields {
   /** Both are set when the quote is sent, and null while it is a draft. */
   sent_at: string | null;
   valid_until: string | null;
+  /** Null until accepted, and on quotes accepted before this was recorded. */
+  accepted_at: string | null;
 }
 
 export interface InstalledEquipment {

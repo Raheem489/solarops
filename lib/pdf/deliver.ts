@@ -1,5 +1,5 @@
 import type { PdfFonts } from "@/lib/pdf/document";
-import { safeFileName } from "@/lib/text";
+import { quoteReference, safeFileName } from "@/lib/text";
 import type { Handover, Profile, Quote } from "@/types/models";
 
 type Tools = {
@@ -37,7 +37,10 @@ export function preparePdf(): Promise<Tools> {
 export async function quotePdfFile(quote: Quote, profile: Profile): Promise<File> {
   const { buildQuotePdf, fonts } = await preparePdf();
   const draft = quote.valid_until ? "" : "Draft ";
-  return toFile(buildQuotePdf(quote, profile, fonts), `${draft}Quote ${quote.client_name}`);
+  return toFile(
+    buildQuotePdf(quote, profile, fonts),
+    `${draft}Quote ${quoteReference(quote)} ${quote.client_name}`,
+  );
 }
 
 export async function handoverPdfFile(handover: Handover, profile: Profile): Promise<File> {

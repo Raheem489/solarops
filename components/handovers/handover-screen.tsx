@@ -34,7 +34,7 @@ export function HandoverScreen() {
   const photos = useLiveQuery(() => getPhotos(id), [id]);
   const profile = useProfile();
   if (handover === undefined || profile === undefined || !photos) return <p>Loading…</p>;
-  if (!handover || !profile) return <p>This handover is not on this device.</p>;
+  if (!handover || !profile) return <p>This job is not on this device.</p>;
   return <HandoverEditor handover={handover} photos={photos} profile={profile} />;
 }
 
@@ -83,7 +83,7 @@ function HandoverEditor({
   }
 
   function remove() {
-    if (!window.confirm(`Delete the handover and photos for ${handover.client_name}?`)) return;
+    if (!window.confirm(`Delete the job and photos for ${handover.client_name}?`)) return;
     void run(async () => {
       await deleteHandover(handover.id);
       router.push("/handovers");
@@ -92,7 +92,7 @@ function HandoverEditor({
 
   return (
     <>
-      <PageHeader title={`Handover for ${handover.client_name}`} />
+      <PageHeader title={`Job for ${handover.client_name}`} />
       {failure && (
         <p role="alert" className="mb-4 font-semibold text-destructive">
           {failure}
@@ -179,7 +179,7 @@ function HandoverEditor({
 
       <Section title={solar ? "Approved appliances" : "Terms"}>
         {solar && (
-          <ul className="divide-y rounded-lg border">
+          <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
             {handover.approved_loads.map((load) => (
               <li key={load.appliance_id} className="flex justify-between gap-4 px-4 py-3">
                 <span>
@@ -207,7 +207,7 @@ function HandoverEditor({
         disabled={busy}
         onClick={remove}
       >
-        Delete handover
+        Delete job
       </Button>
     </>
   );
@@ -240,7 +240,7 @@ function SignOff({ handover, photoCount }: { handover: Handover; photoCount: num
       </p>
       <div className="space-y-4">
         <TextField label="Name of person signing" value={name} onChange={setName} />
-        <SignaturePad onChange={setSignature} />
+        <SignaturePad label="Client signature" onChange={setSignature} />
         {problems.length > 0 && (
           <ul className="space-y-1 font-semibold text-destructive">
             {problems.map((problem) => (

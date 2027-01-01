@@ -21,7 +21,7 @@ export function TradesField({
             <label
               key={trade.value}
               className={cn(
-                "flex min-h-12 items-center gap-3 rounded-md border px-4 font-semibold hover:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring",
+                "flex min-h-12 items-center gap-3 rounded-md border bg-card px-4 font-semibold hover:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring",
                 checked && "border-primary bg-muted",
               )}
             >

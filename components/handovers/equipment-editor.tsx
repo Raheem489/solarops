@@ -30,7 +30,7 @@ export function EquipmentEditor({
     <>
       <ul className="space-y-4">
         {equipment.map((e) => (
-          <li key={e.id} className="space-y-4 rounded-lg border p-4">
+          <li key={e.id} className="space-y-4 rounded-2xl border bg-card p-4">
             <TextField
               label="Installed item"
               value={e.description}

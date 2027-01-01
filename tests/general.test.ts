@@ -28,6 +28,7 @@ import { buildQuotePdf } from "@/lib/pdf/quote-pdf";
 import { priceQuote } from "@/lib/quoteMath";
 import { tradeDefaults } from "@/lib/trades";
 import { buildQuoteMessage } from "@/lib/whatsapp";
+import { NEW_DOCUMENT_SETTINGS } from "@/lib/documentStyle";
 import type { BomItem, Profile, Quote } from "@/types/models";
 
 const font = (weight: string) =>
@@ -55,6 +56,7 @@ beforeEach(async () => {
     [db.profiles, db.load_audits, db.quotes, db.handovers, db.photos].map((t) => t.clear()),
   );
   profile = await createRecord<Profile>(db.profiles, {
+    ...NEW_DOCUMENT_SETTINGS,
     trades: ["tiling"],
     company_name: "Ade Tiles",
     logo_url: null,
@@ -142,7 +144,7 @@ describe("general quote", () => {
 
   it("sends a message and PDF with no solar wording", async () => {
     const quote = { ...(await tilingQuote()), valid_until: DEADLINE };
-    const message = buildQuoteMessage(quote, profile.company_name, DEADLINE);
+    const message = buildQuoteMessage(quote, profile, DEADLINE);
     expect(message).toContain("Tile the sitting room");
     expect(message).toContain("*Materials: ₦318,750*\n• 42.5 x Floor tiles");
     expect(message).toContain("*Labour: ₦99,153*");

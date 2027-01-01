@@ -13,7 +13,13 @@ const HEIGHT_RATIO = 0.4;
 const MIN_INK = 0.15;
 
 /** Points are stored as fractions of the pad width, so rotating the phone keeps the signature. */
-export function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
+export function SignaturePad({
+  label,
+  onChange,
+}: {
+  label: string;
+  onChange: (dataUrl: string | null) => void;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<Stroke[]>([]);
   const drawing = useRef(false);
@@ -53,7 +59,7 @@ export function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) 
   return (
     <div>
       <p id="signature-label" className="mb-2 font-semibold">
-        Client signature
+        {label}
       </p>
       <canvas
         ref={canvas}

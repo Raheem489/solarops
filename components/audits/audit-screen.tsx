@@ -7,14 +7,13 @@ import { AppliancesStep } from "@/components/audits/appliances-step";
 import { ClientForm } from "@/components/audits/client-form";
 import { HoursStep } from "@/components/audits/hours-step";
 import { ResultStep } from "@/components/audits/result-step";
-import { PageHeader } from "@/components/shell/page-parts";
+import { ActionBar, PageHeader, Steps } from "@/components/shell/page-parts";
 import { Button } from "@/components/ui/button";
 import { useRecord } from "@/hooks/use-records";
 import { formatNumber } from "@/lib/currency";
 import { createAudit, updateAudit } from "@/lib/db/audits";
 import { softDeleteRecord } from "@/lib/db/records";
 import { db } from "@/lib/db/schema";
-import { cn } from "@/lib/utils";
 import type { LoadAudit } from "@/types/models";
 
 const STEPS = ["Client", "Loads", "Hours", "Result"];
@@ -75,23 +74,7 @@ function AuditWizard({ audit }: { audit: LoadAudit }) {
   return (
     <>
       <PageHeader title={audit.client_name} />
-      <ol className="mb-6 grid grid-cols-4 gap-2">
-        {STEPS.map((label, index) => (
-          <li key={label}>
-            <button
-              type="button"
-              onClick={() => goTo(index)}
-              aria-current={index === step ? "step" : undefined}
-              className={cn(
-                "h-11 w-full border-b-4 font-semibold outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring",
-                index === step ? "border-primary text-primary" : "border-muted text-muted-foreground",
-              )}
-            >
-              {label}
-            </button>
-          </li>
-        ))}
-      </ol>
+      <Steps labels={STEPS} current={step} onSelect={goTo} />
       {saveFailed && (
         <p role="alert" className="mb-4 font-semibold text-destructive">
           The last change was not saved. Check that this phone has free space.
@@ -113,22 +96,20 @@ function AuditWizard({ audit }: { audit: LoadAudit }) {
       {step === 3 && <ResultStep audit={audit} update={update} />}
 
       {(step === 1 || step === 2) && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 border-t bg-background md:bottom-0">
-          <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
-            <p className="tabular-nums">
-              <span className="block font-bold">
-                {formatNumber(audit.sizing.runningWatts)} W running
-              </span>
-              <span className="block text-sm">
-                {formatNumber(audit.sizing.peakSurgeWatts)} W surge ·{" "}
-                {audit.sizing.recommendedInverterKva}kVA
-              </span>
-            </p>
-            <Button disabled={audit.items.length === 0} onClick={() => goTo(step + 1)}>
-              {step === 1 ? "Set hours" : "See result"}
-            </Button>
-          </div>
-        </div>
+        <ActionBar>
+          <p className="tabular-nums">
+            <span className="block font-bold">
+              {formatNumber(audit.sizing.runningWatts)} W running
+            </span>
+            <span className="block text-sm">
+              {formatNumber(audit.sizing.peakSurgeWatts)} W surge ·{" "}
+              {audit.sizing.recommendedInverterKva}kVA
+            </span>
+          </p>
+          <Button disabled={audit.items.length === 0} onClick={() => goTo(step + 1)}>
+            {step === 1 ? "Set hours" : "See result"}
+          </Button>
+        </ActionBar>
       )}
       {step === 3 && (
         <Button variant="outline" className="mt-4 w-full text-destructive" onClick={remove}>
