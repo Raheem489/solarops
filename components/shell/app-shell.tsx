@@ -14,14 +14,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { UpdatePrompt } from "@/components/shell/update-prompt";
+import { useProfile } from "@/hooks/use-records";
 import { useSyncStatus } from "@/hooks/use-sync-status";
 import { db } from "@/lib/db/schema";
 import { startAutoSync } from "@/lib/sync/controller";
+import { doesSolar } from "@/lib/trades";
 import { cn } from "@/lib/utils";
 
-const TABS = [
+const TABS: {
+  href: string;
+  label: string;
+  icon: typeof Calculator;
+  solarOnly?: true;
+}[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/load-calc", label: "Load Calc", icon: Calculator },
+  { href: "/load-calc", label: "Load Calc", icon: Calculator, solarOnly: true },
   { href: "/quotes", label: "Quotes", icon: FileText },
   { href: "/handovers", label: "Handovers", icon: ClipboardCheck },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -30,6 +37,9 @@ const TABS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const storageBlocked = useStorageBlocked();
+  const profile = useProfile();
+  // Keeps its place while the profile loads, so the bar does not jump for solar installers.
+  const tabs = TABS.filter((tab) => !tab.solarOnly || profile === undefined || doesSolar(profile));
   useEffect(() => startAutoSync(), []);
 
   return (
@@ -44,8 +54,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-20 border-t bg-background pb-[env(safe-area-inset-bottom)] md:sticky md:top-14 md:bottom-auto md:border-t-0 md:border-b"
       >
-        <div className="mx-auto grid max-w-3xl grid-cols-5">
-          {TABS.map(({ href, label, icon: Icon }) => {
+        <div className="mx-auto grid max-w-3xl auto-cols-fr grid-flow-col">
+          {tabs.map(({ href, label, icon: Icon, solarOnly }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
               <Link
@@ -55,6 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={cn(
                   "flex h-16 flex-col items-center justify-center gap-1 text-xs font-semibold outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset md:h-12 md:flex-row md:gap-2 md:text-sm",
                   active ? "text-primary" : "text-muted-foreground",
+                  solarOnly && !profile && "invisible",
                 )}
               >
                 <Icon aria-hidden className="size-6 md:size-5" />

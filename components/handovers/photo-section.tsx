@@ -4,29 +4,25 @@ import { useEffect, useState } from "react";
 
 import { ImageButton } from "@/components/forms/image-button";
 import { useOnline } from "@/hooks/use-online";
-import { savePhoto } from "@/lib/db/handovers";
+import { PHOTO_KINDS, savePhoto } from "@/lib/db/handovers";
 import { compressPhoto } from "@/lib/images";
 import { fetchPhoto } from "@/lib/sync/controller";
-import type { PhotoKind, SitePhoto } from "@/types/models";
-
-const KINDS: { kind: PhotoKind; label: string }[] = [
-  { kind: "db_box", label: "DB box" },
-  { kind: "inverter", label: "Inverter setup" },
-  { kind: "roof_array", label: "Roof array" },
-];
+import type { JobType, SitePhoto } from "@/types/models";
 
 export function PhotoSection({
   handoverId,
+  jobType,
   photos,
   locked,
 }: {
   handoverId: string;
+  jobType: JobType;
   photos: SitePhoto[];
   locked: boolean;
 }) {
   return (
     <ul className="grid gap-4 md:grid-cols-3">
-      {KINDS.map(({ kind, label }) => (
+      {PHOTO_KINDS[jobType].map(({ kind, label }) => (
         <PhotoCard
           key={kind}
           label={label}
@@ -74,7 +70,7 @@ function PhotoCard({
           label={
             state === "working"
               ? "Saving…"
-              : `${photo ? "Retake" : "Add"} ${label} photo`
+              : `${photo ? "Retake" : "Add"} ${label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())} photo`
           }
           disabled={state === "working"}
           onPick={pick}

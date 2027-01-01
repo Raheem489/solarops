@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import type { StepProps } from "@/components/audits/step-props";
 import { NumberField, SelectField } from "@/components/forms/fields";
+import { ProfileNeeded } from "@/components/settings/profile-needed";
 import { Facts, Notice, Section } from "@/components/shell/page-parts";
 import { Button } from "@/components/ui/button";
 import { useProfile } from "@/hooks/use-records";
@@ -31,13 +31,7 @@ const CHEMISTRIES: { value: BatteryChemistry; label: string }[] = [
   { value: "LeadAcid", label: "Tubular / gel" },
 ];
 
-export function ResultStep({
-  audit,
-  update,
-}: {
-  audit: LoadAudit;
-  update: StepProps["update"];
-}) {
+export function ResultStep({ audit, update }: { audit: LoadAudit; update: StepProps["update"] }) {
   const { sizing } = audit;
   if (audit.items.length === 0) return <p>Add loads first.</p>;
 
@@ -134,12 +128,15 @@ function CreateQuote({ audit }: { audit: LoadAudit }) {
   if (!profile) {
     return (
       <div className="mt-8">
-        <Notice>
-          <p className="mb-4">Set your company details and dollar rate before quoting.</p>
-          <Button asChild>
-            <Link href="/settings">Set up profile</Link>
-          </Button>
-        </Notice>
+        <ProfileNeeded text="Set your company details and dollar rate before quoting." />
+      </div>
+    );
+  }
+
+  if (profile.usd_to_ngn_rate <= 0) {
+    return (
+      <div className="mt-8">
+        <ProfileNeeded text="Set today's dollar rate before quoting." />
       </div>
     );
   }

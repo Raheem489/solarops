@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { createAudit } from "@/lib/db/audits";
 import { openHandover, savePhoto } from "@/lib/db/handovers";
-import { createQuoteFromAudit } from "@/lib/db/quotes";
+import { createGeneralQuote, createQuoteFromAudit } from "@/lib/db/quotes";
 import { createRecord } from "@/lib/db/records";
 import { db, SolarOpsDB } from "@/lib/db/schema";
 import { countPending, syncAll, SYNCED_TABLES } from "@/lib/sync/engine";
@@ -40,6 +40,7 @@ beforeAll(async () => {
   [bola, bolaId] = await signUp("bola");
 
   const profile = await createRecord<Profile>(db.profiles, {
+    trades: ["solar"],
     company_name: "Ada Solar",
     logo_url: null,
     phone: "2348031234567",
@@ -64,7 +65,13 @@ beforeAll(async () => {
   const quote = await createQuoteFromAudit(audit, profile);
   const handover = await openHandover(quote);
   await savePhoto(handover.id, "inverter", new Blob(["image"], { type: "image/jpeg" }));
+  const general = await createGeneralQuote(
+    { client_name: "Client", client_phone: "", site_address: "Ikeja" },
+    profile,
+  );
+  const job = await openHandover(general);
   photoId = (await db.photos.toArray())[0].id;
+  await savePhoto(job.id, "before", new Blob(["before"], { type: "image/jpeg" }));
   expect(await syncAll(db, createRemote(ada, adaId))).toEqual({ rejected: 0 });
 });
 

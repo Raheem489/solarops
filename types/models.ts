@@ -14,7 +14,24 @@ export interface SyncFields {
   sync_status: SyncStatus;
 }
 
+export type Trade =
+  | "solar"
+  | "electrical"
+  | "plumbing"
+  | "cooling"
+  | "painting"
+  | "tiling"
+  | "carpentry"
+  | "welding"
+  | "building"
+  | "other";
+
+/** Solar jobs are sized by a load audit. Every other trade shares one general form. */
+export type JobType = "solar" | "general";
+
 export interface Profile extends SyncFields {
+  /** At least one; they decide which tools are shown. */
+  trades: Trade[];
   company_name: string;
   /** A data: URL, so that PDFs can show the logo offline. */
   logo_url: string | null;
@@ -22,6 +39,7 @@ export interface Profile extends SyncFields {
   phone: string;
   business_address: string;
   license_number: string | null;
+  /** 0 when not set, which only solar work requires. */
   usd_to_ngn_rate: number;
   /** When the rate was last confirmed, so stale rates can be flagged. */
   rate_updated_at: string;
@@ -63,12 +81,14 @@ export type BomCategory =
   | "panel"
   | "charge_controller"
   | "balance_of_system"
+  | "labour"
   | "other";
 
 export interface BomItem {
   id: string;
   category: BomCategory;
   description: string;
+  /** May be a fraction in general work, e.g. 42.5 square metres. Units of equipment are whole. */
   quantity: number;
   unit_price: number;
   /** Only USD-priced lines are converted and buffered. */
@@ -79,11 +99,17 @@ export interface BomItem {
 export type QuoteStatus = "draft" | "sent" | "accepted";
 
 export interface Quote extends SyncFields {
-  audit_id: string;
+  job_type: JobType;
+  /** Null for general work. */
+  audit_id: string | null;
+  /** What general work involves; empty for solar. */
+  job_description: string;
+  site_address: string;
   status: QuoteStatus;
   /** Client, loads and autonomy are copied, so later audit edits never alter this quote. */
   client_name: string;
   client_phone: string;
+  /** Loads, autonomy, installation percentage and fuel figures are empty or 0 for general work. */
   loads: LoadItem[];
   autonomy_hours: number;
   items: BomItem[];
@@ -113,6 +139,8 @@ export interface InstalledEquipment {
 /** Locked once `signed_at` is set, so the certificate always matches what the client signed. */
 export interface Handover extends SyncFields {
   quote_id: string;
+  job_type: JobType;
+  job_description: string;
   client_name: string;
   client_phone: string;
   site_address: string;
@@ -126,7 +154,7 @@ export interface Handover extends SyncFields {
   signed_at: string | null;
 }
 
-export type PhotoKind = "db_box" | "inverter" | "roof_array";
+export type PhotoKind = "db_box" | "inverter" | "roof_array" | "before" | "after";
 
 export interface SitePhoto extends SyncFields {
   handover_id: string;

@@ -6,17 +6,20 @@ import Link from "next/link";
 import { NumberField, TextField } from "@/components/forms/fields";
 import { PageHeader, Section } from "@/components/shell/page-parts";
 import { LogoField } from "@/components/settings/logo-field";
+import { TradesField } from "@/components/settings/trades-field";
 import { Button } from "@/components/ui/button";
 import { useProfile } from "@/hooks/use-records";
 import { formatNaira } from "@/lib/currency";
 import { createRecord, updateRecord } from "@/lib/db/records";
 import { db } from "@/lib/db/schema";
 import { toWhatsAppNumber } from "@/lib/phone";
-import type { Profile, SyncFields } from "@/types/models";
+import { doesSolar, tradeDefaults } from "@/lib/trades";
+import type { Profile, SyncFields, Trade } from "@/types/models";
 
 type ProfileForm = Omit<Profile, keyof SyncFields | "rate_updated_at">;
 
 const NEW_PROFILE: ProfileForm = {
+  trades: [],
   company_name: "",
   logo_url: null,
   phone: "",
@@ -24,9 +27,7 @@ const NEW_PROFILE: ProfileForm = {
   license_number: null,
   usd_to_ngn_rate: 0,
   fx_buffer_percentage: 3,
-  quote_validity_hours: 24,
-  default_payment_milestones:
-    "70% upfront (hardware procurement), 20% on delivery, 10% on commissioning",
+  ...tradeDefaults([]),
 };
 
 export function SettingsScreen() {
@@ -38,11 +39,7 @@ export function SettingsScreen() {
           <Link href="/account">Backup and account</Link>
         </Button>
       </PageHeader>
-      {profile === undefined ? (
-        <p>Loading…</p>
-      ) : (
-        <ProfileEditor profile={profile} />
-      )}
+      {profile === undefined ? <p>Loading…</p> : <ProfileEditor profile={profile} />}
     </>
   );
 }
@@ -57,18 +54,43 @@ function ProfileEditor({ profile }: { profile: Profile | null }) {
     setMessage(null);
   };
 
+  /** Suggested terms follow the trade until the user changes them; saved terms never move. */
+  function setTrades(trades: Trade[]) {
+    const old = tradeDefaults(form.trades);
+    const next = tradeDefaults(trades);
+    set({
+      trades,
+      ...(!profile && {
+        quote_validity_hours:
+          form.quote_validity_hours === old.quote_validity_hours
+            ? next.quote_validity_hours
+            : form.quote_validity_hours,
+        default_payment_milestones:
+          form.default_payment_milestones === old.default_payment_milestones
+            ? next.default_payment_milestones
+            : form.default_payment_milestones,
+      }),
+    });
+  }
+
+  const solar = doesSolar(form);
   const phone = toWhatsAppNumber(form.phone);
   const errors = {
+    trades: form.trades.length > 0 ? null : "Choose at least one trade",
     company: form.company_name.trim() ? null : "Enter your company name",
     phone: phone ? null : "Enter a mobile number, e.g. 0803 123 4567",
-    rate: form.usd_to_ngn_rate > 0 ? null : "Enter today's rate",
+    rate: !solar || form.usd_to_ngn_rate > 0 ? null : "Enter today's rate",
   };
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setShowErrors(true);
-    if (!phone || errors.company || errors.rate) return;
+    if (!phone || errors.trades || errors.company || errors.rate) {
+      setMessage("Not saved yet. Fix the fields marked in red.");
+      return;
+    }
     const values: Omit<Profile, keyof SyncFields> = {
+      trades: form.trades,
       company_name: form.company_name.trim(),
       logo_url: form.logo_url,
       phone,
@@ -92,11 +114,19 @@ function ProfileEditor({ profile }: { profile: Profile | null }) {
 
   return (
     <form onSubmit={save} noValidate>
-      <Section title="Exchange rate and pricing">
+      <Section title="Your work">
+        <TradesField
+          value={form.trades}
+          onChange={setTrades}
+          error={showErrors ? errors.trades : null}
+        />
+      </Section>
+      <Section title={solar ? "Exchange rate and pricing" : "Pricing"}>
         <div className="space-y-6">
           <div>
             <NumberField
-              label="Naira per US dollar"
+              label={solar ? "Naira per US dollar" : "Naira per US dollar (optional)"}
+              hint={solar ? undefined : "Only needed if you price some items in dollars"}
               value={form.usd_to_ngn_rate}
               onChange={(usd_to_ngn_rate) => set({ usd_to_ngn_rate })}
             />
@@ -156,7 +186,8 @@ function ProfileEditor({ profile }: { profile: Profile | null }) {
             autoComplete="street-address"
           />
           <TextField
-            label="COREN / NEMSA licence number (optional)"
+            label="Licence or registration number (optional)"
+            hint={solar ? "e.g. COREN or NEMSA" : undefined}
             value={form.license_number ?? ""}
             onChange={(license_number) => set({ license_number })}
           />

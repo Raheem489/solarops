@@ -1,9 +1,10 @@
 import { formatNaira, formatNumber } from "@/lib/currency";
 import { formatDate, formatDeadline } from "@/lib/dates";
+import { usesDollars } from "@/lib/db/quotes";
 import { PdfDocument, reference, type PdfFonts } from "@/lib/pdf/document";
 import { lineTotal, priceQuote, unitPriceNgn } from "@/lib/quoteMath";
 import { quotePayback } from "@/lib/whatsapp";
-import type { Profile, Quote } from "@/types/models";
+import type { BomItem, Profile, Quote } from "@/types/models";
 
 /** Client-facing, so the exchange rate and buffer are deliberately left out. */
 export function buildQuotePdf(quote: Quote, profile: Profile, fonts: PdfFonts): Blob {
@@ -11,35 +12,60 @@ export function buildQuotePdf(quote: Quote, profile: Profile, fonts: PdfFonts): 
   const pricing = priceQuote(quote);
   const payback = quotePayback(quote);
   const ref = reference("Q", quote.id);
+  const solar = quote.job_type === "solar";
+  const row = (item: BomItem) => [
+    item.description,
+    formatNumber(item.quantity, 2),
+    formatNaira(unitPriceNgn(item, pricing.effectiveRate)),
+    formatNaira(lineTotal(item, pricing.effectiveRate)),
+  ];
+  const labour = quote.items.filter((item) => item.category === "labour");
+  const materials = quote.items.filter((item) => item.category !== "labour");
 
-  pdf.letterhead(profile, "Solar system quote", [
+  pdf.letterhead(profile, solar ? "Solar system quote" : "Quote", [
     `Prepared for ${quote.client_name}`,
+    !solar && quote.site_address ? `Site: ${quote.site_address}` : "",
     `Quote ${ref}, ${formatDate(quote.sent_at ?? quote.updated_at)}`,
   ]);
   pdf.notice(
     quote.valid_until
-      ? `Valid until ${formatDeadline(quote.valid_until)} (Lagos time). Equipment prices follow the US dollar, so this quote must be confirmed again after that time.`
+      ? `Valid until ${formatDeadline(quote.valid_until)} (Lagos time). ${
+          solar
+            ? "Equipment prices follow the US dollar, so this"
+            : usesDollars(quote)
+              ? "Some prices follow the US dollar, so this"
+              : "This"
+        } quote must be confirmed again after that time.`
       : "DRAFT. This is not a valid quote and prices may change.",
   );
 
-  pdf.heading("Equipment and installation");
+  if (quote.job_description.trim()) {
+    pdf.heading("Work to be done");
+    pdf.text(quote.job_description.trim());
+  }
+
+  pdf.heading(solar ? "Equipment and installation" : "Materials and labour");
   pdf.table(
     ["Item", "Qty", "Unit price", "Amount"],
     [
-      ...quote.items.map((item) => [
-        item.description,
-        formatNumber(item.quantity),
-        formatNaira(unitPriceNgn(item, pricing.effectiveRate)),
-        formatNaira(lineTotal(item, pricing.effectiveRate)),
-      ]),
+      ...materials.map(row),
+      ...labour.map(row),
       ...(pricing.bosNgn > 0
         ? [["Cables, breakers, mounting and workmanship", "", "", formatNaira(pricing.bosNgn)]]
         : []),
     ],
     {
-      foot: [["Total", "", "", formatNaira(pricing.totalNgn)]],
+      foot: [
+        ...(materials.length > 0 && labour.length > 0
+          ? [
+              ["Materials", "", "", formatNaira(pricing.equipmentNgn)],
+              ["Labour", "", "", formatNaira(pricing.labourNgn)],
+            ]
+          : []),
+        ["Total", "", "", formatNaira(pricing.totalNgn)],
+      ],
       numeric: [1, 2, 3],
-      widths: { 1: 14, 2: 36, 3: 38 },
+      widths: { 1: 18, 2: 36, 3: 38 },
     },
   );
 
@@ -60,9 +86,11 @@ export function buildQuotePdf(quote: Quote, profile: Profile, fonts: PdfFonts): 
     pdf.text(quote.payment_milestones);
   }
 
-  pdf.heading("Designed to power");
-  pdf.text(quote.loads.map((load) => `${load.quantity} x ${load.name}`).join(", "));
-  pdf.text(`Battery backup: ${formatNumber(quote.autonomy_hours)} hours from dusk.`);
+  if (solar) {
+    pdf.heading("Designed to power");
+    pdf.text(quote.loads.map((load) => `${load.quantity} x ${load.name}`).join(", "));
+    pdf.text(`Battery backup: ${formatNumber(quote.autonomy_hours)} hours from dusk.`);
+  }
 
   return pdf.finish(`${profile.company_name}, quote ${ref}`);
 }

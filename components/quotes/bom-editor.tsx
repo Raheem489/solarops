@@ -14,12 +14,15 @@ const CURRENCIES: { value: BomItem["currency"]; label: string }[] = [
   { value: "NGN", label: "₦ NGN" },
 ];
 
+/** Edits either the labour lines or everything else. */
 export function BomEditor({
   quote,
+  labour = false,
   effectiveRate,
   update,
 }: {
   quote: Quote;
+  labour?: boolean;
   effectiveRate: number;
   update: (change: Parameters<typeof updateDraftQuote>[1]) => void;
 }) {
@@ -30,7 +33,7 @@ export function BomEditor({
   function add() {
     const item: BomItem = {
       id: crypto.randomUUID(),
-      category: "other",
+      category: labour ? "labour" : "other",
       description: "",
       quantity: 1,
       unit_price: 0,
@@ -39,13 +42,16 @@ export function BomEditor({
     update((q) => ({ items: [...q.items, item] }));
   }
 
+  const items = quote.items.filter((item) => (item.category === "labour") === labour);
+
   return (
     <>
       <ul className="space-y-4">
-        {quote.items.map((item) => (
+        {items.map((item) => (
           <li key={item.id} className="rounded-lg border p-4">
             <TextField
-              label="Item"
+              label={labour ? "Labour" : "Item"}
+              hint={labour ? "e.g. Tiling, per square metre" : undefined}
               value={item.description}
               onChange={(description) => change(item.id, { description })}
             />
@@ -53,9 +59,9 @@ export function BomEditor({
               <NumberField
                 label="Qty"
                 value={item.quantity}
-                min={1}
+                min={wholeUnits(item) ? 1 : 0.01}
                 max={10000}
-                integer
+                integer={wholeUnits(item)}
                 onChange={(quantity) => change(item.id, { quantity })}
               />
               <NumberField
@@ -71,7 +77,9 @@ export function BomEditor({
               />
             </div>
             <div className="mt-2 flex items-center justify-between gap-4">
-              <p className="font-bold tabular-nums">{formatNaira(lineTotal(item, effectiveRate))}</p>
+              <p className="font-bold tabular-nums">
+                {formatNaira(lineTotal(item, effectiveRate))}
+              </p>
               <Button
                 type="button"
                 variant="ghost"
@@ -85,9 +93,19 @@ export function BomEditor({
           </li>
         ))}
       </ul>
-      <Button type="button" variant="outline" className="mt-4 w-full" onClick={add}>
-        <Plus aria-hidden /> Add item
+      <Button
+        type="button"
+        variant="outline"
+        className={items.length > 0 ? "mt-4 w-full" : "w-full"}
+        onClick={add}
+      >
+        <Plus aria-hidden /> {labour ? "Add labour" : "Add item"}
       </Button>
     </>
   );
+}
+
+/** Sized solar equipment gets one serial number per unit, so it cannot be a fraction. */
+function wholeUnits(item: BomItem): boolean {
+  return item.category !== "other" && item.category !== "labour";
 }

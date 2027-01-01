@@ -44,7 +44,7 @@ export async function handoverPdfFile(handover: Handover, profile: Profile): Pro
   const { buildHandoverPdf, fonts } = await preparePdf();
   return toFile(
     buildHandoverPdf(handover, profile, fonts),
-    `Handover certificate ${handover.client_name}`,
+    `${handover.job_type === "solar" ? "Handover" : "Completion"} certificate ${handover.client_name}`,
   );
 }
 

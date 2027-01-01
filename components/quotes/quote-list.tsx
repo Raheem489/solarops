@@ -1,8 +1,12 @@
 "use client";
 
+import { Plus } from "lucide-react";
+import Link from "next/link";
+
 import { useNow } from "@/hooks/use-now";
 import { useRecentRecords } from "@/hooks/use-records";
 import { ListLink, PageHeader } from "@/components/shell/page-parts";
+import { Button } from "@/components/ui/button";
 import { formatNaira } from "@/lib/currency";
 import { isExpired } from "@/lib/db/quotes";
 import { db } from "@/lib/db/schema";
@@ -14,7 +18,13 @@ export function QuoteList() {
   const quotes = useRecentRecords(db.quotes);
   return (
     <>
-      <PageHeader title="Quotes" />
+      <PageHeader title="Quotes">
+        <Button asChild>
+          <Link href="/quotes/edit">
+            <Plus aria-hidden /> New quote
+          </Link>
+        </Button>
+      </PageHeader>
       {quotes ? <QuoteRows quotes={quotes} /> : <p>Loading…</p>}
     </>
   );
@@ -23,7 +33,7 @@ export function QuoteList() {
 export function QuoteRows({ quotes }: { quotes: Quote[] }) {
   const now = useNow();
   if (quotes.length === 0) {
-    return <p>No quotes yet. Finish a load audit, then create a quote from it.</p>;
+    return <p>No quotes yet.</p>;
   }
   return (
     <ul className="divide-y rounded-lg border">

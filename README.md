@@ -1,6 +1,7 @@
 # SolarOps NG
 
-Offline-first load sizing, quoting and handover for Nigerian solar installers.
+Offline-first quoting and handover for Nigerian artisans of any trade, with load sizing for solar
+installers.
 
 ```bash
 npm install
@@ -23,11 +24,12 @@ components/ui/          shadcn/ui primitives, 44px minimum touch target
 data/appliances.json    Built-in appliance library
 hooks/                  Live records, connection status, clock
 lib/solarMath.ts        Sizing and generator payback (pure functions)
+lib/trades.ts           List of trades and what each one changes
 lib/quoteMath.ts        Equipment list and pricing (pure functions)
 lib/whatsapp.ts         Client message and wa.me link
 lib/db/                 Dexie schema and all writes
 lib/pdf/                Quote and certificate PDFs, made on the device
-lib/handoverTerms.ts    Overload clause and warranty wording
+lib/handoverTerms.ts    Completion, overload and warranty wording
 lib/images.ts           Photo and logo compression
 public/fonts/           PDF fonts with the naira sign and dotted letters (OFL licence)
 lib/sync/               Sync engine, Supabase access and scheduling
@@ -36,6 +38,16 @@ scripts/                Service worker template and generator
 types/models.ts         Stored record types
 tests/                  Vitest
 ```
+
+## Trades
+
+- A profile lists one or more trades. Load Calc and the required dollar rate appear only with solar.
+- Quotes and handovers have a `job_type`: `solar` starts from a load audit, `general` covers every
+  other job. Records saved before other trades were added are solar.
+- **General quotes** need a description, and list materials and labour separately. Quantities can be
+  fractions. The dollar rate matters only if an item is priced in dollars.
+- **General handovers** ask for before and after photos. Installed items and serial numbers are
+  optional. The PDF is a job completion certificate, with a 3-month workmanship warranty by default.
 
 ## Sizing rules
 
@@ -51,7 +63,7 @@ tests/                  Vitest
 - **Hours** are equivalent full-load hours. A freezer is plugged in all day, but its compressor
   runs for only part of it.
 
-## Quote rules
+## Solar quote rules
 
 - **Pricing:** dollar items are converted at rate x (1 + buffer). Naira items are not buffered.
   Cables, breakers, mounting and workmanship are one percentage of equipment cost.
@@ -60,7 +72,7 @@ tests/                  Vitest
   100Ah, or 12V 220Ah tubular batteries in full series strings. MPPT sized with a 1.25 margin.
 - **Sending** locks a quote and starts its validity. Revising reopens it at the current rate.
 
-## Handover rules
+## Solar handover rules
 
 - A handover opens from an accepted quote. Inverter and battery serial numbers are required;
   panel serials, suppliers and photos only prompt a reminder.
@@ -72,8 +84,8 @@ tests/                  Vitest
 
 The app works fully without this. To turn it on:
 
-1. Create a Supabase project and run
-   `supabase/migrations/20261230122259_initial_schema.sql` in its SQL editor (or `supabase db push`).
+1. Create a Supabase project and run each file in `supabase/migrations/`, in order, in its SQL editor
+   (or use `supabase db push`). Apply new migrations before deploying the app version that needs them.
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` and in
    the hosting settings, then build again. See `.env.example`.
 3. In Supabase, under Authentication, URL Configuration, set the site URL to the app's address and

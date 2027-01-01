@@ -17,7 +17,7 @@ export async function getProfile(): Promise<Profile | null> {
 /** Prices start from the installer's last quote for the same item, and are 0 until entered. */
 export async function createQuoteFromAudit(audit: LoadAudit, profile: Profile): Promise<Quote> {
   const previous = (await db.quotes.orderBy("updated_at").reverse().toArray()).filter(
-    (q) => !q.deleted_at,
+    (q) => !q.deleted_at && q.job_type === "solar",
   );
   const pastItems = previous.flatMap((q) => q.items);
   const items = buildBom(audit.sizing, audit.battery_chemistry).map((spec): BomItem => {
@@ -33,7 +33,10 @@ export async function createQuoteFromAudit(audit: LoadAudit, profile: Profile): 
   return createRecord(
     db.quotes,
     withTotal({
+      job_type: "solar",
       audit_id: audit.id,
+      job_description: "",
+      site_address: audit.site_address,
       status: "draft",
       client_name: audit.client_name,
       client_phone: audit.client_phone,
@@ -45,6 +48,34 @@ export async function createQuoteFromAudit(audit: LoadAudit, profile: Profile): 
       bos_percentage: previous[0]?.bos_percentage ?? DEFAULT_BOS_PERCENTAGE,
       weekly_fuel_spend_ngn: 0,
       grid_hours_per_day: DEFAULT_GRID_HOURS,
+      payment_milestones: profile.default_payment_milestones,
+      sent_at: null,
+      valid_until: null,
+    }),
+  );
+}
+
+/** For work that needs no load audit. Labour is priced as its own lines, not as a percentage. */
+export function createGeneralQuote(
+  client: Pick<Quote, "client_name" | "client_phone" | "site_address">,
+  profile: Profile,
+): Promise<Quote> {
+  return createRecord(
+    db.quotes,
+    withTotal({
+      ...client,
+      job_type: "general",
+      audit_id: null,
+      job_description: "",
+      status: "draft",
+      loads: [],
+      autonomy_hours: 0,
+      items: [],
+      usd_to_ngn_rate: profile.usd_to_ngn_rate,
+      fx_buffer_percentage: profile.fx_buffer_percentage,
+      bos_percentage: 0,
+      weekly_fuel_spend_ngn: 0,
+      grid_hours_per_day: 0,
       payment_milestones: profile.default_payment_milestones,
       sent_at: null,
       valid_until: null,
@@ -82,10 +113,16 @@ export function reviseQuote(id: string, profile: Profile): Promise<void> {
       status: "draft",
       sent_at: null,
       valid_until: null,
-      usd_to_ngn_rate: profile.usd_to_ngn_rate,
+      // The profile may have no rate, when only this quote needed one.
+      usd_to_ngn_rate: profile.usd_to_ngn_rate || current.usd_to_ngn_rate,
       fx_buffer_percentage: profile.fx_buffer_percentage,
     }),
   );
+}
+
+/** Whether the exchange rate affects this quote. */
+export function usesDollars(quote: Pick<Quote, "job_type" | "items">): boolean {
+  return quote.job_type === "solar" || quote.items.some((i) => i.currency === "USD");
 }
 
 export function isExpired(quote: Pick<Quote, "status" | "valid_until">, now: number): boolean {
@@ -97,6 +134,10 @@ export function isExpired(quote: Pick<Quote, "status" | "valid_until">, now: num
 /** What still has to be fixed before a client may see this quote. */
 export function quoteProblems(quote: Quote): string[] {
   const problems: string[] = [];
+  if (quote.job_type === "general" && !quote.job_description.trim()) {
+    problems.push("Describe the work to be done.");
+  }
+  if (usesDollars(quote) && quote.usd_to_ngn_rate <= 0) problems.push("Enter the naira rate.");
   if (quote.items.length === 0) problems.push("Add at least one item.");
   if (quote.items.some((i) => !i.description.trim())) problems.push("Describe every item.");
   const unpriced = quote.items.filter((i) => i.unit_price <= 0).length;

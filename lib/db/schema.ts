@@ -1,14 +1,7 @@
 import Dexie, { type EntityTable } from "dexie";
 
 import seedAppliances from "@/data/appliances.json";
-import type {
-  Appliance,
-  Handover,
-  LoadAudit,
-  Profile,
-  Quote,
-  SitePhoto,
-} from "@/types/models";
+import type { Appliance, Handover, LoadAudit, Profile, Quote, SitePhoto } from "@/types/models";
 
 const SEED_TIMESTAMP = "2026-01-01T00:00:00.000Z";
 
@@ -41,6 +34,31 @@ export class SolarOpsDB extends Dexie {
       photos: "id, handover_id, sync_status",
     });
     this.version(2).stores({ meta: "key" });
+    // Everything saved before other trades were added is solar. The cloud fills in the same values,
+    // so these records do not need to upload again.
+    this.version(3).upgrade(async (tx) => {
+      await tx
+        .table("profiles")
+        .toCollection()
+        .modify((p) => {
+          p.trades ??= ["solar"];
+        });
+      await tx
+        .table("quotes")
+        .toCollection()
+        .modify((q) => {
+          q.job_type ??= "solar";
+          q.job_description ??= "";
+          q.site_address ??= "";
+        });
+      await tx
+        .table("handovers")
+        .toCollection()
+        .modify((h) => {
+          h.job_type ??= "solar";
+          h.job_description ??= "";
+        });
+    });
 
     // Runs on every open, not just the first, so app updates can correct built-in wattages.
     this.on("ready", (readyDb) => (readyDb as SolarOpsDB).appliances.bulkPut(builtInAppliances()));

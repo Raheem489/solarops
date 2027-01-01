@@ -37,6 +37,7 @@ let quote: Quote;
 beforeEach(async () => {
   await Promise.all([db.profiles.clear(), db.quotes.clear(), db.handovers.clear(), db.photos.clear()]);
   profile = await createRecord<Profile>(db.profiles, {
+    trades: ["solar"],
     company_name: "Bright Solar",
     logo_url: PIXEL,
     phone: "2348031234567",
@@ -49,7 +50,10 @@ beforeEach(async () => {
     default_payment_milestones: "",
   });
   quote = await createRecord<Quote>(db.quotes, {
+    job_type: "solar",
     audit_id: "none",
+    job_description: "",
+    site_address: "",
     status: "accepted",
     client_name: "Ọláṣẹni Ɓala 😀",
     client_phone: "",

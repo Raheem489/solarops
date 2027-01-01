@@ -5,37 +5,44 @@ import Link from "next/link";
 
 import { QuoteRows } from "@/components/quotes/quote-list";
 import { rateAge } from "@/components/quotes/rate-age";
-import { Notice, PageHeader, Section } from "@/components/shell/page-parts";
+import { ProfileNeeded } from "@/components/settings/profile-needed";
+import { PageHeader, Section } from "@/components/shell/page-parts";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
 import { useProfile, useRecentRecords } from "@/hooks/use-records";
 import { formatNaira } from "@/lib/currency";
 import { db } from "@/lib/db/schema";
+import { doesSolar } from "@/lib/trades";
 import type { Profile } from "@/types/models";
 
 export function Dashboard() {
   const profile = useProfile();
   const quotes = useRecentRecords(db.quotes, 5);
   if (profile === undefined || !quotes) return <p>Loading…</p>;
+  const solar = doesSolar(profile);
 
   return (
     <>
       <PageHeader title={profile?.company_name ?? "Welcome"} />
       {profile ? (
-        <RateCard profile={profile} />
-      ) : (
-        <Notice>
-          <p className="mb-4">Add your company details and today&apos;s dollar rate to start quoting.</p>
-          <Button asChild>
-            <Link href="/settings">Set up profile</Link>
+        <div className="space-y-4">
+          {profile.usd_to_ngn_rate > 0 && <RateCard profile={profile} />}
+          {solar && (
+            <Button asChild size="lg" className="w-full">
+              <Link href="/load-calc/edit">
+                <Plus aria-hidden /> New load audit
+              </Link>
+            </Button>
+          )}
+          <Button asChild size="lg" variant={solar ? "outline" : "default"} className="w-full">
+            <Link href="/quotes/edit">
+              <Plus aria-hidden /> New quote
+            </Link>
           </Button>
-        </Notice>
+        </div>
+      ) : (
+        <ProfileNeeded text="Choose your trade and add your company details to start quoting." />
       )}
-      <Button asChild size="lg" className="mt-6 w-full">
-        <Link href="/load-calc/edit">
-          <Plus aria-hidden /> New load audit
-        </Link>
-      </Button>
       <Section title="Recent quotes">
         <QuoteRows quotes={quotes} />
       </Section>

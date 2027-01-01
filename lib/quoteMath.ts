@@ -65,7 +65,7 @@ export function buildBom(sizing: SystemSizing, chemistry: BatteryChemistry): Bom
 }
 
 export interface PricingInput {
-  items: Pick<BomItem, "quantity" | "unit_price" | "currency">[];
+  items: Pick<BomItem, "category" | "quantity" | "unit_price" | "currency">[];
   usd_to_ngn_rate: number;
   fx_buffer_percentage: number;
   bos_percentage: number;
@@ -74,7 +74,9 @@ export interface PricingInput {
 export interface Pricing {
   /** Rate after the safety buffer. */
   effectiveRate: number;
+  /** Everything except labour lines. */
   equipmentNgn: number;
+  labourNgn: number;
   /** Cables, breakers, mounting and workmanship, as a percentage of equipment. */
   bosNgn: number;
   totalNgn: number;
@@ -82,9 +84,20 @@ export interface Pricing {
 
 export function priceQuote(quote: PricingInput): Pricing {
   const effectiveRate = quote.usd_to_ngn_rate * (1 + quote.fx_buffer_percentage / 100);
-  const equipmentNgn = quote.items.reduce((sum, item) => sum + lineTotal(item, effectiveRate), 0);
+  let equipmentNgn = 0;
+  let labourNgn = 0;
+  for (const item of quote.items) {
+    if (item.category === "labour") labourNgn += lineTotal(item, effectiveRate);
+    else equipmentNgn += lineTotal(item, effectiveRate);
+  }
   const bosNgn = Math.round((equipmentNgn * quote.bos_percentage) / 100);
-  return { effectiveRate, equipmentNgn, bosNgn, totalNgn: equipmentNgn + bosNgn };
+  return {
+    effectiveRate,
+    equipmentNgn,
+    labourNgn,
+    bosNgn,
+    totalNgn: equipmentNgn + labourNgn + bosNgn,
+  };
 }
 
 /** Whole naira, so that on a printed quote unit price x quantity always equals the line total. */
@@ -95,8 +108,11 @@ export function unitPriceNgn(
   return Math.round(item.currency === "USD" ? item.unit_price * effectiveRate : item.unit_price);
 }
 
-export function lineTotal(item: PricingInput["items"][number], effectiveRate: number): number {
-  return unitPriceNgn(item, effectiveRate) * item.quantity;
+export function lineTotal(
+  item: Pick<BomItem, "quantity" | "unit_price" | "currency">,
+  effectiveRate: number,
+): number {
+  return Math.round(unitPriceNgn(item, effectiveRate) * item.quantity);
 }
 
 /** Rounds up, ignoring float error so that an exact fit does not add a unit. */

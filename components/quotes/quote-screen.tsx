@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { BomEditor } from "@/components/quotes/bom-editor";
+import { NewQuote } from "@/components/quotes/new-quote";
 import { statusLabel } from "@/components/quotes/quote-list";
 import { rateAge } from "@/components/quotes/rate-age";
 import { NumberField, TextField } from "@/components/forms/fields";
@@ -19,6 +20,7 @@ import {
   quoteProblems,
   reviseQuote,
   updateDraftQuote,
+  usesDollars,
 } from "@/lib/db/quotes";
 import { openHandover } from "@/lib/db/handovers";
 import { softDeleteRecord } from "@/lib/db/records";
@@ -32,7 +34,11 @@ import type { Profile, Quote } from "@/types/models";
 const PDF_FAILED = "Could not make the PDF. Try again.";
 
 export function QuoteScreen() {
-  const id = useSearchParams().get("id") ?? "";
+  const id = useSearchParams().get("id");
+  return id ? <ExistingQuote key={id} id={id} /> : <NewQuote />;
+}
+
+function ExistingQuote({ id }: { id: string }) {
   const quote = useRecord(db.quotes, id);
   const profile = useProfile();
   if (quote === undefined || profile === undefined) return <p>Loading…</p>;
@@ -55,6 +61,7 @@ function QuoteEditor({ quote, profile }: { quote: Quote; profile: Profile }) {
   const payback = quotePayback(quote);
   const problems = quoteProblems(quote);
   const isDraft = quote.status === "draft";
+  const solar = quote.job_type === "solar";
   const age = rateAge(profile.rate_updated_at, now);
 
   function track(save: Promise<void>) {
@@ -112,6 +119,34 @@ function QuoteEditor({ quote, profile }: { quote: Quote; profile: Profile }) {
     router.push("/quotes");
   }
 
+  const exchangeRate = (
+    <Section title="Exchange rate">
+      <div className="grid grid-cols-2 gap-4">
+        <NumberField
+          label="Naira per $"
+          value={quote.usd_to_ngn_rate}
+          min={1}
+          onChange={(usd_to_ngn_rate) => update(() => ({ usd_to_ngn_rate }))}
+        />
+        <NumberField
+          label="Buffer (%)"
+          value={quote.fx_buffer_percentage}
+          max={100}
+          onChange={(fx_buffer_percentage) => update(() => ({ fx_buffer_percentage }))}
+        />
+      </div>
+      <p className="mt-2">
+        Dollar items are priced at{" "}
+        <strong className="tabular-nums">{formatNaira(pricing.effectiveRate)}</strong> per dollar.
+      </p>
+      {isDraft && age.stale && profile.usd_to_ngn_rate > 0 && (
+        <p className="mt-2 font-semibold text-destructive">
+          Your saved rate was set {age.label}. Check today&apos;s rate.
+        </p>
+      )}
+    </Section>
+  );
+
   return (
     <>
       <PageHeader title={`Quote for ${quote.client_name}`}>
@@ -136,7 +171,9 @@ function QuoteEditor({ quote, profile }: { quote: Quote; profile: Profile }) {
         <Notice>
           <p className="mb-4">
             {isExpired(quote, now)
-              ? `Expired ${formatDeadline(quote.valid_until!)}. Revise it at today's rate before the client pays.`
+              ? `Expired ${formatDeadline(quote.valid_until!)}. ${
+                  usesDollars(quote) ? "Revise it at today's rate" : "Revise it"
+                } before the client pays.`
               : `Valid until ${formatDeadline(quote.valid_until!)}. It is locked so that it matches what the client received.`}
           </p>
           <div className="flex flex-wrap gap-4">
@@ -144,7 +181,9 @@ function QuoteEditor({ quote, profile }: { quote: Quote; profile: Profile }) {
               <Button onClick={() => track(markQuoteAccepted(quote.id))}>Client accepted</Button>
             )}
             <Button variant="outline" onClick={() => track(reviseQuote(quote.id, profile))}>
-              Revise at {formatNaira(profile.usd_to_ngn_rate)}/$
+              {usesDollars(quote) && profile.usd_to_ngn_rate > 0
+                ? `Revise at ${formatNaira(profile.usd_to_ngn_rate)}/$`
+                : "Revise quote"}
             </Button>
           </div>
         </Notice>
@@ -153,7 +192,9 @@ function QuoteEditor({ quote, profile }: { quote: Quote; profile: Profile }) {
       {quote.status === "accepted" && (
         <Notice>
           <p className="mb-4">
-            Accepted. After installation, record serial numbers and get the client&apos;s signature.
+            {solar
+              ? "Accepted. After installation, record serial numbers and get the client's signature."
+              : "Accepted. Open the handover to take a photo before work starts, and to get the client's signature when it is finished."}
           </p>
           <Button
             disabled={busy}
@@ -165,84 +206,91 @@ function QuoteEditor({ quote, profile }: { quote: Quote; profile: Profile }) {
       )}
 
       <fieldset disabled={!isDraft} className="min-w-0">
-        <Section title="Exchange rate">
-          <div className="grid grid-cols-2 gap-4">
-            <NumberField
-              label="Naira per $"
-              value={quote.usd_to_ngn_rate}
-              min={1}
-              onChange={(usd_to_ngn_rate) => update(() => ({ usd_to_ngn_rate }))}
-            />
-            <NumberField
-              label="Buffer (%)"
-              value={quote.fx_buffer_percentage}
-              max={100}
-              onChange={(fx_buffer_percentage) => update(() => ({ fx_buffer_percentage }))}
-            />
-          </div>
-          <p className="mt-2">
-            Dollar items are priced at{" "}
-            <strong className="tabular-nums">{formatNaira(pricing.effectiveRate)}</strong> per
-            dollar.
-          </p>
-          {isDraft && age.stale && (
-            <p className="mt-2 font-semibold text-destructive">
-              Your saved rate was set {age.label}. Check today&apos;s rate.
-            </p>
-          )}
-        </Section>
-
-        <Section title="Equipment">
-          <BomEditor quote={quote} effectiveRate={pricing.effectiveRate} update={update} />
-          <NumberField
-            className="mt-6"
-            label="Cables, breakers, mounting and workmanship (%)"
-            value={quote.bos_percentage}
-            max={200}
-            onChange={(bos_percentage) => update(() => ({ bos_percentage }))}
-          />
-        </Section>
-
-        <Section title="Generator savings">
-          <div className="grid grid-cols-2 items-end gap-4">
-            <NumberField
-              label="Fuel per week (₦)"
-              value={quote.weekly_fuel_spend_ngn}
-              onChange={(weekly_fuel_spend_ngn) => update(() => ({ weekly_fuel_spend_ngn }))}
-            />
-            <NumberField
-              label="Grid hours per day"
-              value={quote.grid_hours_per_day}
-              max={24}
-              onChange={(grid_hours_per_day) => update(() => ({ grid_hours_per_day }))}
-            />
-          </div>
-          {quote.weekly_fuel_spend_ngn > 0 && (
-            <div className="mt-4">
-              <Facts
-                rows={[
-                  { label: "Saved per month", value: formatNaira(payback.monthlySavingsNgn) },
-                  { label: "Saved per year", value: formatNaira(payback.annualSavingsNgn) },
-                  {
-                    label: "Payback",
-                    value:
-                      payback.paybackMonths === null
-                        ? "No fuel savings"
-                        : `${formatNumber(payback.paybackMonths)} months`,
-                    strong: true,
-                  },
-                ]}
+        {solar ? (
+          <>
+            {exchangeRate}
+            <Section title="Equipment">
+              <BomEditor quote={quote} effectiveRate={pricing.effectiveRate} update={update} />
+              <NumberField
+                className="mt-6"
+                label="Cables, breakers, mounting and workmanship (%)"
+                value={quote.bos_percentage}
+                max={200}
+                onChange={(bos_percentage) => update(() => ({ bos_percentage }))}
               />
-              {payback.fuelReplacedFraction > 0 && payback.fuelReplacedFraction < 1 && (
-                <p className="mt-2">
-                  Outages last longer than daylight plus the {quote.autonomy_hours} backup hours, so
-                  this counts {formatNumber(payback.fuelReplacedFraction * 100, 0)}% of the fuel as
-                  saved.
-                </p>
+            </Section>
+            <Section title="Generator savings">
+              <div className="grid grid-cols-2 items-end gap-4">
+                <NumberField
+                  label="Fuel per week (₦)"
+                  value={quote.weekly_fuel_spend_ngn}
+                  onChange={(weekly_fuel_spend_ngn) => update(() => ({ weekly_fuel_spend_ngn }))}
+                />
+                <NumberField
+                  label="Grid hours per day"
+                  value={quote.grid_hours_per_day}
+                  max={24}
+                  onChange={(grid_hours_per_day) => update(() => ({ grid_hours_per_day }))}
+                />
+              </div>
+              {quote.weekly_fuel_spend_ngn > 0 && (
+                <div className="mt-4">
+                  <Facts
+                    rows={[
+                      { label: "Saved per month", value: formatNaira(payback.monthlySavingsNgn) },
+                      { label: "Saved per year", value: formatNaira(payback.annualSavingsNgn) },
+                      {
+                        label: "Payback",
+                        value:
+                          payback.paybackMonths === null
+                            ? "No fuel savings"
+                            : `${formatNumber(payback.paybackMonths)} months`,
+                        strong: true,
+                      },
+                    ]}
+                  />
+                  {payback.fuelReplacedFraction > 0 && payback.fuelReplacedFraction < 1 && (
+                    <p className="mt-2">
+                      Outages last longer than daylight plus the {quote.autonomy_hours} backup
+                      hours, so this counts {formatNumber(payback.fuelReplacedFraction * 100, 0)}%
+                      of the fuel as saved.
+                    </p>
+                  )}
+                </div>
               )}
-            </div>
-          )}
-        </Section>
+            </Section>
+          </>
+        ) : (
+          <>
+            <Section title="Job">
+              <div className="space-y-6">
+                <TextField
+                  label="Work to be done"
+                  value={quote.job_description}
+                  onChange={(job_description) => update(() => ({ job_description }))}
+                  multiline
+                />
+                <TextField
+                  label="Site address (optional)"
+                  value={quote.site_address}
+                  onChange={(site_address) => update(() => ({ site_address }))}
+                />
+              </div>
+            </Section>
+            <Section title="Materials">
+              <BomEditor quote={quote} effectiveRate={pricing.effectiveRate} update={update} />
+            </Section>
+            {usesDollars(quote) && exchangeRate}
+            <Section title="Labour">
+              <BomEditor
+                quote={quote}
+                labour
+                effectiveRate={pricing.effectiveRate}
+                update={update}
+              />
+            </Section>
+          </>
+        )}
 
         <Section title="Payment">
           <TextField
@@ -257,8 +305,10 @@ function QuoteEditor({ quote, profile }: { quote: Quote; profile: Profile }) {
       <Section title="Total">
         <Facts
           rows={[
-            { label: "Equipment", value: formatNaira(pricing.equipmentNgn) },
-            { label: "Installation", value: formatNaira(pricing.bosNgn) },
+            { label: solar ? "Equipment" : "Materials", value: formatNaira(pricing.equipmentNgn) },
+            solar
+              ? { label: "Installation", value: formatNaira(pricing.bosNgn) }
+              : { label: "Labour", value: formatNaira(pricing.labourNgn) },
             { label: "Total", value: formatNaira(pricing.totalNgn), strong: true },
           ]}
         />

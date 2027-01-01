@@ -33,6 +33,7 @@ let profile: Profile;
 beforeEach(async () => {
   await Promise.all([db.profiles.clear(), db.load_audits.clear(), db.quotes.clear()]);
   profile = await createRecord(db.profiles, {
+    trades: ["solar"],
     company_name: "Bright Solar",
     logo_url: null,
     phone: "2348031234567",
@@ -92,8 +93,8 @@ describe("priceQuote", () => {
   it("applies the rate and buffer to USD lines only", () => {
     const pricing = priceQuote({
       items: [
-        { quantity: 2, unit_price: 500, currency: "USD" },
-        { quantity: 3, unit_price: 100_000, currency: "NGN" },
+        { category: "inverter", quantity: 2, unit_price: 500, currency: "USD" },
+        { category: "other", quantity: 3, unit_price: 100_000, currency: "NGN" },
       ],
       usd_to_ngn_rate: 1600,
       fx_buffer_percentage: 5,

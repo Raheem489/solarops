@@ -1,8 +1,9 @@
-import { formatNaira } from "@/lib/currency";
+import { formatNaira, formatNumber } from "@/lib/currency";
 import { formatDeadline } from "@/lib/dates";
+import { usesDollars } from "@/lib/db/quotes";
 import { priceQuote } from "@/lib/quoteMath";
 import { calculatePayback, type Payback } from "@/lib/solarMath";
-import type { Quote } from "@/types/models";
+import type { BomItem, Quote } from "@/types/models";
 
 export function quotePayback(quote: Quote): Payback {
   return calculatePayback({
@@ -16,16 +17,29 @@ export function quotePayback(quote: Quote): Payback {
 /** Client-facing text. The exchange rate and buffer are deliberately left out. */
 export function buildQuoteMessage(quote: Quote, companyName: string, validUntil: string): string {
   const { paybackMonths } = quotePayback(quote);
+  const pricing = priceQuote(quote);
+  const solar = quote.job_type === "solar";
+  const list = (items: BomItem[]) =>
+    items.map((item) => `• ${formatNumber(item.quantity, 2)} x ${item.description}`).join("\n");
+  const labour = quote.items.filter((item) => item.category === "labour");
+  const materials = quote.items.filter((item) => item.category !== "labour");
   const sections = [
-    `*${companyName}*\nSolar quote for ${quote.client_name}`,
-    quote.items.map((item) => `• ${item.quantity} x ${item.description}`).join("\n"),
-    `*Total: ${formatNaira(priceQuote(quote).totalNgn)}*` +
+    `*${companyName}*\n${solar ? "Solar quote" : "Quote"} for ${quote.client_name}`,
+    quote.job_description.trim(),
+    solar && list(quote.items),
+    !solar &&
+      materials.length > 0 &&
+      `*Materials: ${formatNaira(pricing.equipmentNgn)}*\n${list(materials)}`,
+    !solar && labour.length > 0 && `*Labour: ${formatNaira(pricing.labourNgn)}*\n${list(labour)}`,
+    `*Total: ${formatNaira(pricing.totalNgn)}*` +
       (quote.bos_percentage > 0 ? "\nIncludes cables, breakers, mounting and workmanship." : ""),
     // Rounded up, so the client is never promised a faster payback than calculated.
     paybackMonths !== null &&
       `Pays for itself in about ${Math.ceil(paybackMonths)} months of generator fuel savings.`,
     quote.payment_milestones && `Payment: ${quote.payment_milestones}`,
-    `*Valid until ${formatDeadline(validUntil)}.* Prices follow the dollar rate and may change after this.`,
+    `*Valid until ${formatDeadline(validUntil)}.* ${
+      usesDollars(quote) ? "Prices follow the dollar rate and" : "Prices"
+    } may change after this.`,
   ];
   return sections.filter(Boolean).join("\n\n");
 }

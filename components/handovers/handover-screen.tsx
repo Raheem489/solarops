@@ -25,6 +25,7 @@ import {
 import { db } from "@/lib/db/schema";
 import { handoverTerms } from "@/lib/handoverTerms";
 import { handoverPdfFile, preparePdf, shareFile } from "@/lib/pdf/deliver";
+import { cn } from "@/lib/utils";
 import type { Handover, Profile, SitePhoto } from "@/types/models";
 
 export function HandoverScreen() {
@@ -50,6 +51,7 @@ function HandoverEditor({
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const signed = handover.signed_at !== null;
+  const solar = handover.job_type === "solar";
 
   useEffect(() => {
     preparePdf().catch(() => {}); // retried, and reported, when a certificate is requested
@@ -75,7 +77,8 @@ function HandoverEditor({
   }
 
   function correct() {
-    if (!window.confirm("This removes the client's signature. They will need to sign again.")) return;
+    if (!window.confirm("This removes the client's signature. They will need to sign again."))
+      return;
     void run(() => reopenHandover(handover.id), SAVE_FAILED);
   }
 
@@ -120,9 +123,29 @@ function HandoverEditor({
       )}
 
       <fieldset disabled={signed} className="min-w-0">
-        <Section title="Installed equipment">
-          <EquipmentEditor equipment={handover.equipment} update={update} />
-        </Section>
+        {solar ? (
+          <Section title="Installed equipment">
+            <EquipmentEditor equipment={handover.equipment} canAdd={false} update={update} />
+          </Section>
+        ) : (
+          <>
+            <Section title="Work done">
+              <TextField
+                label="Describe the finished work"
+                value={handover.job_description}
+                onChange={(job_description) => update(() => ({ job_description }))}
+                multiline
+              />
+            </Section>
+            <Section title="Installed items (optional)">
+              <p className="mb-4 text-muted-foreground">
+                List anything with its own warranty or serial number, such as a pump or water
+                heater.
+              </p>
+              <EquipmentEditor equipment={handover.equipment} canAdd update={update} />
+            </Section>
+          </>
+        )}
         <Section title="Certificate details">
           <div className="space-y-6">
             <TextField
@@ -143,23 +166,33 @@ function HandoverEditor({
         </Section>
       </fieldset>
       <Section title="Site photos">
-        <PhotoSection handoverId={handover.id} photos={photos} locked={signed} />
+        {!solar && !signed && (
+          <p className="mb-4 text-muted-foreground">Take the first photo before work starts.</p>
+        )}
+        <PhotoSection
+          handoverId={handover.id}
+          jobType={handover.job_type}
+          photos={photos}
+          locked={signed}
+        />
       </Section>
 
-      <Section title="Approved appliances">
-        <ul className="divide-y rounded-lg border">
-          {handover.approved_loads.map((load) => (
-            <li key={load.appliance_id} className="flex justify-between gap-4 px-4 py-3">
-              <span>
-                {load.quantity} x {load.name}
-              </span>
-              <span className="shrink-0 font-semibold tabular-nums">
-                {formatNumber(load.running_watts)} W
-              </span>
-            </li>
-          ))}
-        </ul>
-        <ol className="mt-4 list-decimal space-y-2 pl-6">
+      <Section title={solar ? "Approved appliances" : "Terms"}>
+        {solar && (
+          <ul className="divide-y rounded-lg border">
+            {handover.approved_loads.map((load) => (
+              <li key={load.appliance_id} className="flex justify-between gap-4 px-4 py-3">
+                <span>
+                  {load.quantity} x {load.name}
+                </span>
+                <span className="shrink-0 font-semibold tabular-nums">
+                  {formatNumber(load.running_watts)} W
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <ol className={cn("list-decimal space-y-2 pl-6", solar && "mt-4")}>
           {(handover.signed_terms ?? handoverTerms(handover)).map((term) => (
             <li key={term}>{term}</li>
           ))}
@@ -202,7 +235,8 @@ function SignOff({ handover, photoCount }: { handover: Handover; photoCount: num
   return (
     <Section title="Client sign-off">
       <p className="mb-6">
-        Hand the phone to the client. By signing, they accept the appliance list and terms above.
+        Hand the phone to the client. By signing, they accept the{" "}
+        {handover.job_type === "solar" ? "appliance list" : "work"} and terms above.
       </p>
       <div className="space-y-4">
         <TextField label="Name of person signing" value={name} onChange={setName} />
