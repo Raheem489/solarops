@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "SolarOps NG",
-    short_name: "SolarOps",
-    description: "Load sizing, quoting and handover for Nigerian solar installers.",
+    name: "OgaQuote",
+    short_name: "OgaQuote",
+    description: "Quotes, job photos and signed completion certificates for Nigerian artisans.",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",

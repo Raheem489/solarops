@@ -6,8 +6,8 @@ import { AppShell } from "@/components/shell/app-shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SolarOps NG",
-  description: "Offline-first load sizing, quoting and handover for Nigerian solar installers.",
+  title: "OgaQuote",
+  description: "Quotes, job photos and signed completion certificates for Nigerian artisans.",
 };
 
 export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" };

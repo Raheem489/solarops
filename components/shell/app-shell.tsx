@@ -46,7 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <header className="sticky top-0 z-20 border-b bg-background">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-4 px-4">
-          <span className="font-bold whitespace-nowrap">SolarOps NG</span>
+          <span className="font-bold whitespace-nowrap">OgaQuote</span>
           <ConnectionBadge />
         </div>
       </header>

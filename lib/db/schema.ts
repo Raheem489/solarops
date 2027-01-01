@@ -20,6 +20,7 @@ export class SolarOpsDB extends Dexie {
   photos!: EntityTable<SitePhoto, "id">;
   meta!: EntityTable<MetaRecord, "key">;
 
+  /** The app's first name. Changing it would hide every record already on a phone. */
   constructor(name = "solarops-ng") {
     super(name);
 
