@@ -1,7 +1,16 @@
 import Dexie, { type EntityTable } from "dexie";
 
 import seedAppliances from "@/data/appliances.json";
-import type { Appliance, Handover, LoadAudit, Profile, Quote, SitePhoto } from "@/types/models";
+import type {
+  Appliance,
+  Customer,
+  Handover,
+  LoadAudit,
+  PriceItem,
+  Profile,
+  Quote,
+  SitePhoto,
+} from "@/types/models";
 
 const SEED_TIMESTAMP = "2026-01-01T00:00:00.000Z";
 
@@ -14,6 +23,8 @@ export interface MetaRecord {
 export class SolarOpsDB extends Dexie {
   profiles!: EntityTable<Profile, "id">;
   appliances!: EntityTable<Appliance, "id">;
+  customers!: EntityTable<Customer, "id">;
+  price_items!: EntityTable<PriceItem, "id">;
   load_audits!: EntityTable<LoadAudit, "id">;
   quotes!: EntityTable<Quote, "id">;
   handovers!: EntityTable<Handover, "id">;
@@ -79,6 +90,21 @@ export class SolarOpsDB extends Dexie {
           q.accepted_at ??= null;
         });
     });
+    this.version(5)
+      .stores({
+        customers: "id, updated_at, sync_status",
+        price_items: "id, updated_at, sync_status",
+      })
+      .upgrade(async (tx) => {
+        for (const name of ["load_audits", "quotes"]) {
+          await tx
+            .table(name)
+            .toCollection()
+            .modify((record) => {
+              record.customer_id ??= null;
+            });
+        }
+      });
 
     // Runs on every open, not just the first, so app updates can correct built-in wattages.
     this.on("ready", (readyDb) => (readyDb as SolarOpsDB).appliances.bulkPut(builtInAppliances()));

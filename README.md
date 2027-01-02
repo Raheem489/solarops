@@ -21,7 +21,7 @@ so that phones already using the app keep their records.
 ```
 app/                    Static pages; records open by query string, e.g. /quotes/edit?id=…
 components/shell/       Header, tab bar, update prompt, shared page parts
-components/<feature>/   dashboard, audits, quotes, handovers, settings, account
+components/<feature>/   dashboard, audits, quotes, customers, prices, handovers, settings, account
 components/forms/       Labelled text, number and select fields
 components/ui/          shadcn/ui primitives, 44px minimum touch target
 data/appliances.json    Built-in appliance library
@@ -54,6 +54,17 @@ tests/                  Vitest
 - **General handovers** ask for before and after photos. Installed items and serial numbers are
   optional. The PDF is a job completion certificate, with a 3-month workmanship warranty by default.
 
+## Customers and price list
+
+- **Customers** are saved when a quote or load audit is started. A phone number identifies one; names
+  are compared only when neither side has a number. Two phones working offline can each save the same
+  customer, and one copy can then be deleted.
+- **Quotes keep their own copy** of the client's details, so editing or deleting a customer never
+  changes a quote. `customer_id` links them, and is null on records from before customers were saved.
+- **Prices** are saved only when asked, from a quote or at `/prices`. A new solar quote starts from
+  the price list, then from the last quote with the same item.
+- Both pages offer whatever past quotes contain that is not saved yet.
+
 ## Documents
 
 - **Style:** each profile has a layout, a colour, up to three bank accounts and a signature, set at
@@ -82,7 +93,8 @@ tests/                  Vitest
 
 - **Pricing:** dollar items are converted at rate x (1 + buffer). Naira items are not buffered.
   Cables, breakers, mounting and workmanship are one percentage of equipment cost.
-- **Prices** start from the last quote that used the same item, and must be entered the first time.
+- **Prices** start from the price list, then the last quote that used the same item, and otherwise
+  must be entered.
 - **Equipment:** 12V up to 1.5kVA, 24V up to 3.5kVA, then 48V. 550W panels. Lithium modules of
   100Ah, or 12V 220Ah tubular batteries in full series strings. MPPT sized with a 1.25 margin.
 - **Sending** locks a quote and starts its validity. Revising reopens it at the current rate.

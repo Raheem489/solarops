@@ -6,6 +6,8 @@ import type { SitePhoto, SyncFields } from "@/types/models";
 export const SYNCED_TABLES = [
   "profiles",
   "appliances",
+  "customers",
+  "price_items",
   "load_audits",
   "quotes",
   "handovers",
@@ -75,7 +77,9 @@ export async function claimDevice(
 
 export async function countPending(db: SolarOpsDB): Promise<number> {
   const counts = await Promise.all(
-    SYNCED_TABLES.map((name) => localTable(db, name).where("sync_status").equals("pending").count()),
+    SYNCED_TABLES.map((name) =>
+      localTable(db, name).where("sync_status").equals("pending").count(),
+    ),
   );
   return counts.reduce((sum, count) => sum + count, 0);
 }
@@ -114,7 +118,8 @@ async function applyRemote(
   }
   if (local?.updated_at === incoming.updated_at) return;
   // A photo's image is stored separately, so keep the copy this device already has.
-  const image = table.name === "photos" ? { blob: (local as SitePhoto | undefined)?.blob ?? null } : {};
+  const image =
+    table.name === "photos" ? { blob: (local as SitePhoto | undefined)?.blob ?? null } : {};
   await table.put({ ...incoming, ...image });
 }
 

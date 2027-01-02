@@ -1,6 +1,6 @@
 "use client";
 
-import { Calculator, ClipboardCheck, FilePlus2, Palette } from "lucide-react";
+import { Calculator, Palette, Tags, Users } from "lucide-react";
 import Link from "next/link";
 
 import { QuoteRows } from "@/components/quotes/quote-list";
@@ -14,6 +14,7 @@ import { formatNaira } from "@/lib/currency";
 import { db } from "@/lib/db/schema";
 import { initials } from "@/lib/text";
 import { doesSolar } from "@/lib/trades";
+import { cn } from "@/lib/utils";
 import type { Profile, Quote } from "@/types/models";
 
 const ATTENTION_LIMIT = 5;
@@ -136,18 +137,26 @@ function Welcome() {
 
 function QuickActions({ solar }: { solar: boolean }) {
   const actions = [
-    { href: "/quotes/edit", label: "New quote", icon: FilePlus2 },
     ...(solar ? [{ href: "/load-calc", label: "Load audit", icon: Calculator }] : []),
-    { href: "/handovers", label: "Finish job", icon: ClipboardCheck },
+    { href: "/customers", label: "Customers", icon: Users },
+    { href: "/prices", label: "Price list", icon: Tags },
     { href: "/settings/documents", label: "My style", icon: Palette },
   ];
   return (
-    <ul className="mt-4 grid auto-cols-fr grid-flow-col gap-2">
+    <ul
+      className={cn(
+        "mt-4 grid gap-2",
+        solar ? "grid-cols-2 min-[360px]:grid-cols-4" : "grid-cols-3",
+      )}
+    >
       {actions.map(({ href, label, icon: Icon }) => (
         <li key={href}>
           <Link
             href={href}
-            className="flex h-24 flex-col items-center justify-center gap-2 rounded-2xl border bg-card px-1 text-center text-sm font-semibold outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
+            className={cn(
+              "flex h-24 flex-col items-center justify-center gap-2 rounded-2xl border bg-card px-1 text-center text-sm font-semibold outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring",
+              solar && "text-xs sm:text-sm", // four have to fit across a phone
+            )}
           >
             <Icon aria-hidden className="size-6 text-primary" />
             {label}

@@ -4,9 +4,13 @@ import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { TextField } from "@/components/forms/fields";
+import { Notice } from "@/components/shell/page-parts";
+import { Button } from "@/components/ui/button";
+import { useRecord } from "@/hooks/use-records";
 import type { updateDraftQuote } from "@/lib/db/quotes";
+import { updateRecord } from "@/lib/db/records";
 import { db } from "@/lib/db/schema";
-import { toWhatsAppNumber } from "@/lib/phone";
+import { localPhone, toWhatsAppNumber } from "@/lib/phone";
 import type { Quote } from "@/types/models";
 
 /** Step 1 of a saved draft. Every change is saved as it is made. */
@@ -17,8 +21,16 @@ export function QuoteDetails({
   quote: Quote;
   update: (change: Parameters<typeof updateDraftQuote>[1]) => void;
 }) {
-  const [phone, setPhone] = useState(quote.client_phone);
+  const [phone, setPhone] = useState(localPhone(quote.client_phone));
   const phoneWrong = phone.trim() !== "" && !toWhatsAppNumber(phone);
+  const customer = useRecord(db.customers, quote.customer_id ?? "");
+  const name = quote.client_name.trim();
+  const outdated =
+    customer &&
+    name &&
+    !phoneWrong &&
+    (customer.name !== name ||
+      (quote.client_phone !== "" && customer.phone !== quote.client_phone));
   const numberTaken = useLiveQuery(
     () =>
       db.quotes
@@ -52,6 +64,24 @@ export function QuoteDetails({
         }}
         error={phoneWrong ? "Not saved yet. Enter a mobile number, e.g. 0803 123 4567" : undefined}
       />
+      {outdated && (
+        <Notice>
+          <p className="mb-3">
+            Your saved customer is {[customer.name, localPhone(customer.phone)].join(" ").trim()}.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              const phone = quote.client_phone || customer.phone;
+              // If this fails, the notice stays, so it can be tapped again.
+              updateRecord(db.customers, customer.id, { name, phone }).catch(() => {});
+            }}
+          >
+            Update saved customer
+          </Button>
+        </Notice>
+      )}
       <TextField
         label="Site address (optional)"
         value={quote.site_address}

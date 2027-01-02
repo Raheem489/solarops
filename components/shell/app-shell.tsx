@@ -35,6 +35,9 @@ const TABS = [
 const PARENTS: Record<string, { href: string; label: string }> = {
   "/load-calc": { href: "/", label: "Home" },
   "/load-calc/edit": { href: "/load-calc", label: "Load audits" },
+  "/customers": { href: "/", label: "Home" },
+  "/customers/edit": { href: "/customers", label: "Customers" },
+  "/prices": { href: "/", label: "Home" },
   "/quotes/edit": { href: "/quotes", label: "Quotes" },
   "/handovers/edit": { href: "/handovers", label: "Jobs" },
   "/settings/documents": { href: "/settings", label: "Settings" },

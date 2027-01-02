@@ -3,27 +3,38 @@
 import { useState } from "react";
 
 import { TextField } from "@/components/forms/fields";
+import { Suggestions } from "@/components/forms/suggestions";
 import { Button } from "@/components/ui/button";
-import { toWhatsAppNumber } from "@/lib/phone";
-import type { LoadAudit } from "@/types/models";
+import { useRecentRecords } from "@/hooks/use-records";
+import { matchesCustomer, rememberCustomer } from "@/lib/db/customers";
+import { db } from "@/lib/db/schema";
+import { localPhone, toWhatsAppNumber } from "@/lib/phone";
+import type { Customer, LoadAudit } from "@/types/models";
 
-type Client = Pick<LoadAudit, "client_name" | "client_phone" | "site_address">;
+type Client = Pick<LoadAudit, "client_name" | "client_phone" | "site_address" | "customer_id">;
 
+/** Starts a job, saving a new client as a customer, or edits the client of an existing one. */
 export function ClientForm({
   initial,
+  customer = null,
   submitLabel,
   askForWork = false,
   onSubmit,
 }: {
+  /** The saved job being edited. */
   initial?: Client;
+  /** Fills in a new job. */
+  customer?: Customer | null;
   submitLabel: string;
   /** Adds a field for what the job involves. */
   askForWork?: boolean;
   onSubmit: (client: Client, work: string) => Promise<void>;
 }) {
-  const [name, setName] = useState(initial?.client_name ?? "");
-  const [phone, setPhone] = useState(initial?.client_phone ?? "");
-  const [address, setAddress] = useState(initial?.site_address ?? "");
+  const [name, setName] = useState(initial?.client_name ?? customer?.name ?? "");
+  const [phone, setPhone] = useState(localPhone(initial?.client_phone ?? customer?.phone ?? ""));
+  const [address, setAddress] = useState(initial?.site_address ?? customer?.address ?? "");
+  const [chosenId, setChosenId] = useState(customer?.id ?? null);
+  const customers = useRecentRecords(db.customers);
   const [work, setWork] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -36,20 +47,29 @@ export function ClientForm({
       ? "Enter a mobile number, e.g. 0803 123 4567, or leave it blank"
       : null;
 
+  const suggestions =
+    initial || chosenId ? [] : (customers ?? []).filter((c) => matchesCustomer(c, name));
+
+  function choose(c: Customer) {
+    setChosenId(c.id);
+    setName(c.name);
+    setPhone(localPhone(c.phone));
+    setAddress(c.address);
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setShowErrors(true);
     if (nameError || phoneError) return;
     setSaving(true);
     try {
-      await onSubmit(
-        {
-          client_name: name.trim(),
-          client_phone: whatsApp ?? "",
-          site_address: address.trim(),
-        },
-        work.trim(),
-      );
+      const client = {
+        client_name: name.trim(),
+        client_phone: whatsApp ?? "",
+        site_address: address.trim(),
+      };
+      const customer_id = initial ? initial.customer_id : await rememberCustomer(client, chosenId);
+      await onSubmit({ ...client, customer_id }, work.trim());
     } catch {
       setFailed(true);
       setSaving(false);
@@ -58,12 +78,27 @@ export function ClientForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-6">
-      <TextField
-        label="Client name"
-        value={name}
-        onChange={setName}
-        error={showErrors ? nameError : null}
-      />
+      <div>
+        <TextField
+          label="Client name"
+          value={name}
+          onChange={(text) => {
+            setName(text);
+            setChosenId(null); // a different name may be a different person
+          }}
+          error={showErrors ? nameError : null}
+        />
+        <Suggestions
+          label="Your customers"
+          options={suggestions.map((c) => ({
+            key: c.id,
+            title: c.name,
+            detail: localPhone(c.phone),
+            customer: c,
+          }))}
+          onChoose={(option) => choose(option.customer)}
+        />
+      </div>
       <TextField
         label="Client WhatsApp number (optional)"
         type="tel"

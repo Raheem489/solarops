@@ -4,6 +4,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { createAudit } from "@/lib/db/audits";
 import { openHandover, savePhoto } from "@/lib/db/handovers";
+import { rememberCustomer } from "@/lib/db/customers";
+import { savePrice } from "@/lib/db/prices";
 import { createGeneralQuote, createQuoteFromAudit } from "@/lib/db/quotes";
 import { createRecord } from "@/lib/db/records";
 import { db, SolarOpsDB } from "@/lib/db/schema";
@@ -67,10 +69,12 @@ beforeAll(async () => {
   const quote = await createQuoteFromAudit(audit, profile);
   const handover = await openHandover(quote);
   await savePhoto(handover.id, "inverter", new Blob(["image"], { type: "image/jpeg" }));
+  const client = { client_name: "Client", client_phone: "", site_address: "Ikeja" };
   const general = await createGeneralQuote(
-    { client_name: "Client", client_phone: "", site_address: "Ikeja" },
+    { ...client, customer_id: await rememberCustomer(client, null) },
     profile,
   );
+  await savePrice({ description: "Pipe", labour: false, unit_price: 1200.5, currency: "NGN" });
   const job = await openHandover(general);
   photoId = (await db.photos.toArray())[0].id;
   await savePhoto(job.id, "before", new Blob(["before"], { type: "image/jpeg" }));

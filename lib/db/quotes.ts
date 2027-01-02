@@ -1,3 +1,4 @@
+import { findPrice } from "@/lib/db/prices";
 import { createRecord, updateRecord } from "@/lib/db/records";
 import { db } from "@/lib/db/schema";
 import { buildBom, priceQuote } from "@/lib/quoteMath";
@@ -27,14 +28,17 @@ export async function nextQuoteNumber(): Promise<string> {
   }
 }
 
-/** Prices start from the installer's last quote for the same item, and are 0 until entered. */
+/** Prices start from the price list, then the last quote with the same item, and are otherwise 0. */
 export async function createQuoteFromAudit(audit: LoadAudit, profile: Profile): Promise<Quote> {
   const previous = (await db.quotes.orderBy("updated_at").reverse().toArray()).filter(
     (q) => !q.deleted_at && q.job_type === "solar",
   );
   const pastItems = previous.flatMap((q) => q.items);
+  const saved = await db.price_items.filter((p) => !p.deleted_at).toArray();
   const items = buildBom(audit.sizing, audit.battery_chemistry).map((spec): BomItem => {
-    const last = pastItems.find((i) => i.description === spec.description && i.unit_price > 0);
+    const last =
+      findPrice(saved, { description: spec.description, labour: false }) ??
+      pastItems.find((i) => i.description === spec.description && i.unit_price > 0);
     return {
       ...spec,
       id: crypto.randomUUID(),
@@ -48,6 +52,7 @@ export async function createQuoteFromAudit(audit: LoadAudit, profile: Profile): 
     withTotal({
       quote_number: await nextQuoteNumber(),
       job_type: "solar",
+      customer_id: audit.customer_id,
       audit_id: audit.id,
       job_description: "",
       site_address: audit.site_address,
@@ -73,13 +78,14 @@ export async function createQuoteFromAudit(audit: LoadAudit, profile: Profile): 
 /** For work that needs no load audit. Labour is priced as its own lines, not as a percentage. */
 export async function createGeneralQuote(
   client: Pick<Quote, "client_name" | "client_phone" | "site_address"> &
-    Partial<Pick<Quote, "job_description">>,
+    Partial<Pick<Quote, "job_description" | "customer_id">>,
   profile: Profile,
 ): Promise<Quote> {
   return createRecord(
     db.quotes,
     withTotal({
       job_description: "",
+      customer_id: null,
       ...client,
       quote_number: await nextQuoteNumber(),
       job_type: "general",

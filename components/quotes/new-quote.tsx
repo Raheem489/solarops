@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
 import { ClientForm } from "@/components/audits/client-form";
 import { ProfileNeeded } from "@/components/settings/profile-needed";
 import { Notice, PageHeader, Steps } from "@/components/shell/page-parts";
 import { Button } from "@/components/ui/button";
-import { useProfile } from "@/hooks/use-records";
+import { useProfile, useRecord } from "@/hooks/use-records";
 import { createGeneralQuote } from "@/lib/db/quotes";
+import { db } from "@/lib/db/schema";
 import { doesSolar } from "@/lib/trades";
 
 export const QUOTE_STEPS = ["Client", "Items", "Send"];
@@ -15,7 +17,8 @@ export const QUOTE_STEPS = ["Client", "Items", "Send"];
 /** A quote for any trade. Solar quotes start from a load audit instead. */
 export function NewQuote() {
   const profile = useProfile();
-  if (profile === undefined) return <p>Loading…</p>;
+  const customer = useRecord(db.customers, useSearchParams().get("customer") ?? "");
+  if (profile === undefined || customer === undefined) return <p>Loading…</p>;
 
   return (
     <>
@@ -37,6 +40,7 @@ export function NewQuote() {
           <ClientForm
             submitLabel="Next: items and labour"
             askForWork
+            customer={customer}
             onSubmit={async (client, job_description) => {
               const quote = await createGeneralQuote({ ...client, job_description }, profile);
               // Changes the URL without a request, so it works offline.

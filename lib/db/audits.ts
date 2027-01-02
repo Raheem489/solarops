@@ -6,11 +6,13 @@ import type { LoadAudit, SyncFields } from "@/types/models";
 type AuditInputs = Omit<LoadAudit, keyof SyncFields | "sizing">;
 
 export function createAudit(
-  client: Pick<LoadAudit, "client_name" | "client_phone" | "site_address">,
+  client: Pick<LoadAudit, "client_name" | "client_phone" | "site_address"> &
+    Partial<Pick<LoadAudit, "customer_id">>,
 ): Promise<LoadAudit> {
   return createRecord(
     db.load_audits,
     withSizing({
+      customer_id: null,
       ...client,
       region: "south",
       battery_chemistry: "LiFePO4",

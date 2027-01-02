@@ -40,3 +40,24 @@ export function initials(name: string): string {
     .map((word) => Array.from(word.normalize("NFC"))[0].toUpperCase())
     .join("");
 }
+
+/** For comparing typed text: ignores case, accents and extra spaces. */
+function comparable(text: string): string {
+  return Array.from(text.normalize("NFC"), plainLetter)
+    .join("")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function sameText(a: string, b: string): boolean {
+  return comparable(a) === comparable(b);
+}
+
+/** Every word must appear, in any order, so "pipe pvc" finds "PVC pipe". */
+export function includesText(text: string, query: string): boolean {
+  const target = comparable(text);
+  return comparable(query)
+    .split(" ")
+    .every((word) => target.includes(word));
+}

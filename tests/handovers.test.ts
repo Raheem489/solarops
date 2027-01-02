@@ -60,6 +60,7 @@ beforeEach(async () => {
     quote_number: "",
     accepted_at: null,
     job_type: "solar",
+    customer_id: null,
     audit_id: "none",
     job_description: "",
     site_address: "",

@@ -10,3 +10,10 @@ export function toWhatsAppNumber(input: string): string | null {
   const isForeign = input.trim().startsWith("+") && !digits.startsWith("234");
   return isForeign && /^[1-9]\d{7,14}$/.test(digits) ? digits : null;
 }
+
+/** How a saved number is usually written, e.g. "0803 123 4567", or "+44…" for a foreign one. */
+export function localPhone(number: string): string {
+  const [, a, b, c] = number.match(/^234(\d{3})(\d{3})(\d{4})$/) ?? [];
+  if (a) return `0${a} ${b} ${c}`;
+  return number && `+${number}`;
+}

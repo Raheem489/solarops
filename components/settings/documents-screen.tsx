@@ -229,6 +229,7 @@ function sampleQuote(): Quote {
     sync_status: "synced",
     quote_number: "SAMPLE",
     job_type: "general",
+    customer_id: null,
     audit_id: null,
     job_description: "Sample job, to show your style",
     site_address: "",

@@ -4,17 +4,17 @@ import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { NumberField, SelectField, TextField } from "@/components/forms/fields";
+import { Suggestions } from "@/components/forms/suggestions";
 import { Button } from "@/components/ui/button";
-import { formatNaira, formatNumber } from "@/lib/currency";
+import { useRecentRecords } from "@/hooks/use-records";
+import { CURRENCIES, formatNaira, formatNumber, formatPrice } from "@/lib/currency";
+import { findPrice, savePrice, toPrice } from "@/lib/db/prices";
 import type { updateDraftQuote } from "@/lib/db/quotes";
+import { db } from "@/lib/db/schema";
 import { lineTotal } from "@/lib/quoteMath";
+import { includesText } from "@/lib/text";
 import { cn } from "@/lib/utils";
-import type { BomItem, Quote } from "@/types/models";
-
-const CURRENCIES: { value: BomItem["currency"]; label: string }[] = [
-  { value: "USD", label: "$ USD" },
-  { value: "NGN", label: "₦ NGN" },
-];
+import type { BomItem, PriceItem, Quote } from "@/types/models";
 
 /** Edits either the labour lines or everything else. Tapping a line opens it. */
 export function BomEditor({
@@ -29,6 +29,7 @@ export function BomEditor({
   update: (change: Parameters<typeof updateDraftQuote>[1]) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const prices = useRecentRecords(db.price_items) ?? [];
 
   function change(id: string, changes: Partial<BomItem>) {
     update((q) => ({ items: q.items.map((i) => (i.id === id ? { ...i, ...changes } : i)) }));
@@ -63,6 +64,25 @@ export function BomEditor({
                     value={item.description}
                     onChange={(description) => change(item.id, { description })}
                   />
+                  {!findPrice(prices, toPrice(item)) && (
+                    <Suggestions
+                      label="Your price list"
+                      options={prices
+                        .filter(
+                          (p) =>
+                            p.labour === labour && includesText(p.description, item.description),
+                        )
+                        .map((p) => ({
+                          key: p.id,
+                          title: p.description,
+                          detail: formatPrice(p),
+                          price: p,
+                        }))}
+                      onChoose={({ price: { description, unit_price, currency } }) =>
+                        change(item.id, { description, unit_price, currency })
+                      }
+                    />
+                  )}
                   <div className="mt-4 grid grid-cols-[4.5rem_1fr_6.5rem] gap-3">
                     <NumberField
                       label="Qty"
@@ -105,6 +125,11 @@ export function BomEditor({
                       </Button>
                     </div>
                   </div>
+                  <SavedPrice
+                    item={item}
+                    prices={prices}
+                    onUse={({ unit_price, currency }) => change(item.id, { unit_price, currency })}
+                  />
                 </div>
               ) : (
                 <button
@@ -117,8 +142,7 @@ export function BomEditor({
                       {item.description || "Describe this item"}
                     </span>
                     <span className="block text-sm text-muted-foreground tabular-nums">
-                      {formatNumber(item.quantity, 2)} × {item.currency === "USD" ? "$" : "₦"}
-                      {formatNumber(item.unit_price, 2)}
+                      {formatNumber(item.quantity, 2)} × {formatPrice(item)}
                     </span>
                   </span>
                   <span
@@ -146,6 +170,56 @@ export function BomEditor({
         <Plus aria-hidden /> {labour ? "Add labour" : "Add item"}
       </Button>
     </>
+  );
+}
+
+/** Keeps an item's price for other quotes, or brings in the one already kept. */
+function SavedPrice({
+  item,
+  prices,
+  onUse,
+}: {
+  item: BomItem;
+  prices: PriceItem[];
+  onUse: (price: PriceItem) => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (!item.description.trim()) return null;
+
+  const draft = toPrice(item);
+  const saved = findPrice(prices, draft);
+  const priced = item.unit_price > 0;
+  const same = saved && saved.unit_price === item.unit_price && saved.currency === item.currency;
+  if (same) return <p className="mt-3 text-sm text-muted-foreground">In your price list</p>;
+  if (!saved && !priced) return null;
+
+  return (
+    <div className="mt-3 flex flex-wrap gap-2 border-t pt-3">
+      {saved && (
+        <Button type="button" variant="outline" onClick={() => onUse(saved)}>
+          Use saved price, {formatPrice(saved)}
+        </Button>
+      )}
+      {priced && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() =>
+            savePrice(draft).then(
+              () => setFailed(false),
+              () => setFailed(true),
+            )
+          }
+        >
+          {saved ? "Update price list" : "Save to price list"}
+        </Button>
+      )}
+      {failed && (
+        <p role="alert" className="w-full text-sm font-semibold text-destructive">
+          Could not save. Check that this phone has free space.
+        </p>
+      )}
+    </div>
   );
 }
 

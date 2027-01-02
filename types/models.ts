@@ -78,7 +78,25 @@ export interface Appliance extends SyncFields {
   is_custom: boolean;
 }
 
+export interface Customer extends SyncFields {
+  name: string;
+  /** wa.me format, or empty when unknown. */
+  phone: string;
+  /** Their usual site. A job at a different one does not change it. */
+  address: string;
+}
+
+/** An item or type of labour the artisan charges for often. */
+export interface PriceItem extends SyncFields {
+  description: string;
+  labour: boolean;
+  unit_price: number;
+  currency: "USD" | "NGN";
+}
+
 export interface LoadAudit extends SyncFields {
+  /** Null on records made before customers were saved. */
+  customer_id: string | null;
   client_name: string;
   /** wa.me format, or empty when unknown. */
   client_phone: string;
@@ -112,6 +130,8 @@ export interface Quote extends SyncFields {
   /** Chosen by the artisan, e.g. "BP-0042". Empty on quotes made before numbers were added. */
   quote_number: string;
   job_type: JobType;
+  /** Null on records made before customers were saved. */
+  customer_id: string | null;
   /** Null for general work. */
   audit_id: string | null;
   /** What general work involves; empty for solar. */
